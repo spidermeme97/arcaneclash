@@ -13,6 +13,7 @@
 //  · Arco: doppio tocco su Lancia tenendo giù il secondo tocco (carica), poi rilascia per scoccare;
 //  · Battito: doppio tocco veloce su Scudo;
 //  · Scudo largo: tieni Scudo e trascina il pollice fuori dal pulsante (resta largo finché non lo alzi).
+import { isGameSurface, lockPageZoom } from './noZoom';
 import type { InputFrame } from './intents';
 import { buildRuneTemplates, recognizeRune, type RuneTemplate, type Stroke } from '../gestures/strokes';
 import { t, type I18nKey } from '../ui/i18n';
@@ -341,6 +342,8 @@ export class TouchDevice {
       if (e.pointerType === 'mouse' && !touchOnly && (e.movementX !== 0 || e.movementY !== 0)) this.setEnabled(false);
     });
     this.setEnabled(touchOnly);
+    // telefoni: il doppio tocco su Lancia o un pizzico non devono ingrandire la pagina (Safari su iPhone)
+    lockPageZoom(document, isGameSurface);
   }
 
   setEnabled(on: boolean): void {

@@ -1047,3 +1047,7 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
   .gr-slot.side { width: 40px; height: 40px; }
   .gr-name { font-size: 12px; }
 }
+
+/* niente zoom col doppio tocco (Safari su iPhone): nei menu i tocchi restano veloci, in partita il gioco prende tutto */
+html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+:root.touch-on .hud, :root.touch-on canvas { touch-action: none; }
