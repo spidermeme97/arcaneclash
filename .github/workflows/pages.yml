@@ -1,5 +1,5 @@
 # Pubblica il gioco su GitHub Pages a ogni push su main.
-# Il duello online usa il server su Render: imposta la variabile del repository DUEL_SERVER
+# Il duello online è diretto tra i browser (WebRTC). Per usare invece il server su Render imposta la variabile del repository DUEL_SERVER
 # (Settings > Secrets and variables > Actions > Variables), es. wss://arcaneclash.onrender.com/ws
 name: GitHub Pages
 
@@ -31,6 +31,8 @@ jobs:
       - run: npx tsc --noEmit && npx vite build --base=/${{ github.event.repository.name }}/
         env:
           VITE_DUEL_SERVER: ${{ vars.DUEL_SERVER }}
+          # senza server: duello diretto tra browser (WebRTC)
+          VITE_DUEL_TRANSPORT: ${{ vars.DUEL_SERVER && 'auto' || 'p2p' }}
       - run: touch dist/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:

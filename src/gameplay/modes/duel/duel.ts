@@ -11,7 +11,7 @@ import { S } from '../../../game/context';
 import type { GameMode } from '../modes';
 import type { FrameContext } from '../../../kernel/loop';
 import type { DuelLink } from '../../../net/link';
-import { WebSocketLink, duelServerUrl } from '../../../net/link';
+import { connectDuel, type RoomLink } from '../../../net/connect';
 import type { GamePayload, MatchPayload } from '../../../net/protocol';
 import { PROTOCOL_VERSION } from '../../../net/protocol';
 import type { MaterialLibrary } from '../../../adapters/render/materials';
@@ -125,9 +125,9 @@ export class DuelMode implements GameMode {
       this.wire();
     } else {
       this.ui.waiting(t('duel.connecting'));
-      let ws: WebSocketLink;
+      let ws: RoomLink;
       try {
-        ws = await WebSocketLink.connect(duelServerUrl());
+        ws = await connectDuel();
       } catch (err) {
         log.warn('duel', 'server non raggiungibile', err);
         this.ui.failed(t('duel.serverDown'));
@@ -136,9 +136,9 @@ export class DuelMode implements GameMode {
       this.link = ws;
       this.oppName = t('duel.opponent');
       this.wire();
-      if (p.kind === 'create') ws.create();
-      else if (p.kind === 'join') ws.join(p.code ?? '');
-      else ws.quick();
+      if (p.kind === 'create') void ws.create();
+      else if (p.kind === 'join') void ws.join(p.code ?? '');
+      else void ws.quick();
     }
   }
 

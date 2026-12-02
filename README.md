@@ -30,6 +30,12 @@ Il file `render.yaml` descrive un unico servizio web gratuito su [Render](https:
 
 Per attivarlo: su Render, **New → Blueprint**, scegli questo repository e conferma. Il piano gratuito si addormenta dopo 15 minuti senza visite: la prima apertura dopo una pausa impiega circa un minuto.
 
+## Online (GitHub Pages)
+
+Il workflow `.github/workflows/pages.yml` pubblica il gioco su GitHub Pages a ogni push su `main`. Lì non c'è il server: il duello online va **direttamente tra i due browser** (WebRTC con PeerJS; il broker pubblico di PeerJS serve solo a farli incontrare). Codice stanza, link e partita rapida funzionano come col server. Per far passare il duello dal server su Render, imposta la variabile del repository `DUEL_SERVER` (es. `wss://arcaneclash.onrender.com/ws`).
+
+In generale il gioco usa il server del duello se risponde (`/ws` sullo stesso indirizzo) e, se non c'è, passa da solo al collegamento diretto. Su reti molto chiuse (alcune reti aziendali o mobili) il collegamento diretto può non riuscire: lì serve il server.
+
 ### Duello tra due browser
 1. Avvia `npm run dev` (oppure `npm start`).
 2. Nel browser A: **Duello → Crea una stanza**. Il link `?duel=CODICE` viene copiato negli appunti.
