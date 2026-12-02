@@ -25,6 +25,9 @@ export interface DuelLink {
 }
 
 export function duelServerUrl(): string {
+  // build statica (es. GitHub Pages): il duello passa dal server indicato in VITE_DUEL_SERVER (es. wss://arcaneclash.onrender.com/ws)
+  const remote = import.meta.env?.VITE_DUEL_SERVER as string | undefined;
+  if (remote) return remote;
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   return `${proto}://${location.host}/ws`;
 }
