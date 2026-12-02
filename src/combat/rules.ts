@@ -257,3 +257,18 @@ export const GRIMOIRE_MAIN = 4;
 export const GRIMOIRE_SIDE = 2;
 /** punti da spendere: ogni magia costa 1-3, così non si prendono solo le più forti */
 export const GRIMOIRE_BUDGET = 10;
+
+// ───────── tutti contro tutti ─────────
+export interface FfaRules {
+  /** round vinti per vincere la partita */
+  roundsToWin: number;
+  /** giocatori minimi per partire */
+  minPlayers: number;
+  /** attesa in sala dopo l'ultimo arrivo, prima che parta da solo (s); a stanza piena si parte subito */
+  lobbyS: number;
+  countdownS: number;
+  /** durata massima di un round (s): allo scadere vince chi ha più vita */
+  roundS: number;
+  roundEndS: number;
+}
+export const FFA_RULES: FfaRules = { roundsToWin: 2, minPlayers: 2, lobbyS: 20, countdownS: 3, roundS: 150, roundEndS: 4 };

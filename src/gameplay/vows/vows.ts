@@ -25,7 +25,7 @@ export class VowSystem {
   /** Il patto vale qui? */
   applies(): boolean {
     const mode = this.game.services.get(S.modes).current?.id;
-    return mode === 'sandbox' || mode === 'duel';
+    return mode === 'sandbox' || mode === 'duel' || mode === 'ffa';
   }
 
   forbids(what: VowForbid): boolean {

@@ -10,7 +10,7 @@ import {
 } from '../../combat';
 
 /** Modalità in cui vale il grimorio (l'allenamento ha le sue lezioni). */
-const GRIMOIRE_MODES = new Set(['sandbox', 'duel']);
+const GRIMOIRE_MODES = new Set(['sandbox', 'duel', 'ffa']);
 
 /** Si sceglie nel grimorio: niente magie solo-gesto (Arco, Battito) né combo, che restano sempre attive. */
 export const isGrimoireSpell = (s: SpellDefinition): boolean => !s.gestureOnly && !s.combo;

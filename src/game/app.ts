@@ -70,6 +70,7 @@ import { ModeManager } from '../gameplay/modes/modes';
 import { MenuMode, SandboxMode } from '../gameplay/modes/sandbox';
 import { TrainingMode } from '../gameplay/modes/training/training';
 import { DuelMode } from '../gameplay/modes/duel/duel';
+import { FfaMode } from '../gameplay/modes/ffa/ffa';
 import { registerAll } from '../../content/index';
 // modulo A: nemici
 import { enemyProfileSchema, type EnemyProfile } from '../sdk';
@@ -179,6 +180,8 @@ export class App implements UiActions {
     g.loop.start();
     const duelCode = new URLSearchParams(location.search).get('duel');
     if (duelCode) this.screens.duelMenu(duelCode.toUpperCase());
+    const ffaCode = new URLSearchParams(location.search).get('ffa');
+    if (ffaCode && !duelCode) this.screens.duelMenu('', ffaCode.toUpperCase());
     else this.screens.menu();
     // esposto per debug da console
     (globalThis as Record<string, unknown>).manomagia = this;
@@ -355,6 +358,20 @@ export class App implements UiActions {
           modes.register(new TrainingMode(ctx));
           modes.register(
             new DuelMode(ctx, app.materials, {
+              waiting: (text, extra) => {
+                ctx.services.get(S.hud).message(text, 600000);
+                if (extra) ctx.events.emit('toast', { text: t('duel.share', { link: extra }), ms: 15000 });
+              },
+              ready: () => ctx.services.get(S.hud).message('', 1),
+              failed: (text) => {
+                app.screens.error(text, undefined, () => app.quitToMenu(() => app.screens.duelMenu()));
+                ctx.services.get(S.input).kbm.active = false;
+                ctx.services.get(S.input).kbm.releaseLock();
+              },
+            }),
+          );
+          modes.register(
+            new FfaMode(ctx, app.materials, {
               waiting: (text, extra) => {
                 ctx.services.get(S.hud).message(text, 600000);
                 if (extra) ctx.events.emit('toast', { text: t('duel.share', { link: extra }), ms: 15000 });
@@ -688,7 +705,7 @@ export class App implements UiActions {
     const hands = s.tryGet(S.hands);
     const settings = this.game.settings.get();
     const modeId = s.get(S.modes).current?.id;
-    const inGame = modeId === 'sandbox' || modeId === 'duel' || modeId === 'training';
+    const inGame = modeId === 'sandbox' || modeId === 'duel' || modeId === 'ffa' || modeId === 'training';
 
     if (hands?.source) {
       hud.drawHand(hands);
@@ -830,6 +847,13 @@ export class App implements UiActions {
     await this.game.services.get(S.modes).switch('duel', { kind, code });
   }
 
+  async startFfa(kind: 'create' | 'join', code?: string): Promise<void> {
+    if (kind === 'join' && !code) return;
+    if (!(await this.ensureInputReady())) return;
+    this.enterGameplay();
+    await this.game.services.get(S.modes).switch('ffa', { kind, code });
+  }
+
   private enterGameplay(): void {
     const s = this.game.services;
     this.screens.hide();
@@ -853,7 +877,8 @@ export class App implements UiActions {
 
   pause(): void {
     const s = this.game.services;
-    const inDuel = s.get(S.modes).current?.id === 'duel';
+    const cur = s.get(S.modes).current?.id;
+    const inDuel = cur === 'duel' || cur === 'ffa';
     // nel duello online il mondo continua: si apre solo il menu
     if (!inDuel) this.game.loop.paused = true;
     s.get(S.input).kbm.active = false;
@@ -883,7 +908,7 @@ export class App implements UiActions {
   private onPointerLockLost(): void {
     const s = this.game.services;
     const mode = s.get(S.modes).current?.id;
-    if ((mode === 'sandbox' || mode === 'duel' || mode === 'training') && !this.screens.active) this.pause();
+    if ((mode === 'sandbox' || mode === 'duel' || mode === 'ffa' || mode === 'training') && !this.screens.active) this.pause();
   }
 
   updateSettings(patch: Partial<Settings>): void {
@@ -1034,7 +1059,7 @@ export class App implements UiActions {
     // se la webcam è appena partita senza profilo, ensureInputReady ha già calibrato
     if (hands?.source && this.calibrationCount === before) await this.calibrate();
     const mode = this.game.services.get(S.modes).current?.id;
-    if (mode === 'sandbox' || mode === 'duel' || mode === 'training') this.screens.pause();
+    if (mode === 'sandbox' || mode === 'duel' || mode === 'ffa' || mode === 'training') this.screens.pause();
     else back?.();
   }
 

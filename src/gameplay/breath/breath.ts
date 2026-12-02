@@ -44,7 +44,7 @@ export class BreathSystem {
     const s = this.game.services;
     const mode = s.get(S.modes).current?.id;
     if (s.tryGet(S.vows)?.forbids('breath')) return false;
-    return (mode === 'sandbox' || mode === 'training' || mode === 'duel') && s.get(S.player).spawned && s.get(S.input).gameplayEnabled;
+    return (mode === 'sandbox' || mode === 'training' || mode === 'duel' || mode === 'ffa') && s.get(S.player).spawned && s.get(S.input).gameplayEnabled;
   }
 
   /** 0..1 per l'anello del pulsante touch (-1 = niente anello) */

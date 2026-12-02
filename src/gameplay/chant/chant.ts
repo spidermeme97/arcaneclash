@@ -88,7 +88,7 @@ export class ChantSystem {
   active(): boolean {
     const s = this.game.services;
     const mode = s.get(S.modes).current?.id;
-    return (mode === 'sandbox' || mode === 'training' || mode === 'duel') && s.get(S.player).spawned && s.get(S.input).gameplayEnabled;
+    return (mode === 'sandbox' || mode === 'training' || mode === 'duel' || mode === 'ffa') && s.get(S.player).spawned && s.get(S.input).gameplayEnabled;
   }
 
   private get now(): number {

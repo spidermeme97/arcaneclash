@@ -1,70 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { connectDuel, type RoomLink } from '../src/net/connect';
-import { PEER_PREFIX, PeerLink, type PeerConn, type PeerFactory, type PeerNode } from '../src/net/peer';
+import { PEER_PREFIX, PeerLink } from '../src/net/peer';
+import { broker } from './helpers/fakePeer';
 import type { GamePayload } from '../src/net/protocol';
-
-// Finto broker PeerJS in memoria: registra gli id e collega due nodi con una coppia di connessioni.
-type Handler = (...args: never[]) => void;
-class Emitter {
-  private hs = new Map<string, Handler[]>();
-  on(ev: string, cb: Handler): void {
-    this.hs.set(ev, [...(this.hs.get(ev) ?? []), cb]);
-  }
-  emit(ev: string, ...args: unknown[]): void {
-    for (const h of this.hs.get(ev) ?? []) h(...(args as never[]));
-  }
-}
-
-class FakeConn extends Emitter implements PeerConn {
-  open = false;
-  other: FakeConn | null = null;
-  send(data: unknown): void {
-    const o = this.other;
-    if (this.open && o) queueMicrotask(() => o.emit('data', data));
-  }
-  close(): void {
-    if (!this.open && !this.other) return;
-    const o = this.other;
-    this.open = false;
-    this.other = null;
-    this.emit('close');
-    if (o) o.close();
-  }
-}
-
-function broker(): PeerFactory {
-  const nodes = new Map<string, FakeNode>();
-  let n = 0;
-  class FakeNode extends Emitter implements PeerNode {
-    constructor(readonly id: string) {
-      super();
-      queueMicrotask(() => {
-        if (nodes.has(id)) return this.emit('error', { type: 'unavailable-id' });
-        nodes.set(id, this);
-        this.emit('open', id);
-      });
-    }
-    connect(id: string): PeerConn {
-      const mine = new FakeConn();
-      queueMicrotask(() => {
-        const target = nodes.get(id);
-        if (!target) return this.emit('error', { type: 'peer-unavailable' });
-        const theirs = new FakeConn();
-        mine.other = theirs;
-        theirs.other = mine;
-        target.emit('connection', theirs);
-        mine.open = theirs.open = true;
-        theirs.emit('open');
-        mine.emit('open');
-      });
-      return mine;
-    }
-    destroy(): void {
-      if (nodes.get(this.id) === this) nodes.delete(this.id);
-    }
-  }
-  return (id) => new FakeNode(id ?? `anon-${n++}`);
-}
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

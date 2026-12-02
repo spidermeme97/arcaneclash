@@ -1097,3 +1097,28 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-si
 @keyframes enemy-bob { 0%, 100% { translate: -4px 0; } 50% { translate: 2px 0; } }
 @media (prefers-reduced-motion: reduce) { .enemy-mark .enemy-arrow { animation: none; } }
 @media (max-width: 520px) { .room-chip:not(.waiting) { font-size: 11px; padding: 3px 9px; letter-spacing: 0.1em; } }
+
+/* ── tutti contro tutti: classifica della stanza e segni sui nemici ── */
+.party-board {
+  position: absolute; left: calc(16px + env(safe-area-inset-left)); top: calc(118px + env(safe-area-inset-top)); width: min(42vw, 200px);
+  padding: 8px 10px; border-radius: 12px; background: rgba(12, 12, 18, 0.55); border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 12px; color: #f4f4f4; pointer-events: none;
+}
+.party-head { font-weight: 700; letter-spacing: 0.06em; color: #ffe3a0; margin-bottom: 6px; }
+.party-row { margin-top: 5px; }
+.party-row.me .party-name { color: #ffe3a0; font-weight: 700; }
+.party-row.out { opacity: 0.45; }
+.party-row.out .party-name { text-decoration: line-through; }
+.party-row.watch { opacity: 0.6; font-style: italic; }
+.party-top { display: flex; justify-content: space-between; gap: 6px; }
+.party-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.party-wins { color: #ffd36b; flex: none; }
+.party-track { height: 4px; margin-top: 2px; border-radius: 999px; background: rgba(0, 0, 0, 0.55); overflow: hidden; }
+.party-fill { height: 100%; background: linear-gradient(90deg, #ff6b6b, #ffd36b); transition: width 0.15s ease-out; }
+.party-mark .enemy-arrow { transform-origin: 50% 50%; }
+.party-mark-name {
+  position: absolute; left: 0; top: -34px; transform: translateX(-50%); white-space: nowrap; font-size: 11px; font-weight: 700;
+  color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+.party-mark.off .party-mark-name { display: none; }
+@media (max-width: 520px) { .party-board { top: calc(96px + env(safe-area-inset-top)); width: 150px; font-size: 11px; } }

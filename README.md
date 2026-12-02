@@ -1,6 +1,6 @@
 # ArcaneClash
 
-Sandbox magico in prima persona nel browser (three.js + Rapier + MediaPipe). Gli incantesimi si lanciano con mouse e tastiera **oppure con le mani davanti alla webcam**. C'è anche il **duello 1 contro 1** tra due browser.
+Sandbox magico in prima persona nel browser (three.js + Rapier + MediaPipe). Gli incantesimi si lanciano con mouse e tastiera **oppure con le mani davanti alla webcam**. C'è anche il **duello 1 contro 1** tra due browser e il **tutti contro tutti** fino a 6 maghi con un codice stanza.
 
 Questo è lo **scheletro**: motore, sistemi e strumenti sono completi e testati, mentre contenuti e grafica sono volutamente sostituibili. Incantesimi, gesti, temi grafici, mondi, strutture e modalità sono moduli: per aggiungerne uno basta un file, senza toccare il motore.
 
@@ -51,6 +51,13 @@ In generale il gioco usa il server del duello se risponde (`/ws` sullo stesso in
 > ⚠️ **Webcam su rete locale**: i browser permettono la webcam solo su **HTTPS** o su `localhost`. Su `http://192.168.x.x` il duello con mouse e tastiera funziona, quello con le mani no. Per le mani su due PC servono HTTPS (hosting tipo Render, Fly o Railway, oppure un tunnel come `cloudflared`) o, solo per test, il flag di Chrome `--unsafely-treat-insecure-origin-as-secure`.
 
 Senza un secondo giocatore puoi usare **Duello → Allenamento contro il rivale**, un bot che usa lo stesso protocollo di rete.
+
+### Tutti contro tutti (fino a 6 maghi)
+1. Nel browser A: **Duello → Crea una stanza per tutti**. Il codice resta in alto per tutta la partita (un tocco copia il link `?ffa=CODICE`).
+2. Gli amici aprono il link, oppure inseriscono il codice sotto **Tutti contro tutti** e premono **Entra**.
+3. Con almeno 2 maghi la partita parte da sola dopo 20 secondi dall'ultimo arrivo (a stanza piena subito; l'host può premere **R** per partire prima). Vince il round l'ultimo in piedi, la partita chi vince 2 round. Chi arriva a round iniziato guarda e gioca dal round dopo.
+
+Come funziona la rete: **a stella**. Ogni ospite parla solo con chi ha creato la stanza (l'host), che inoltra i messaggi agli altri col mittente vero (`src/net/partyHub.ts`); col server lo stesso smistamento lo fa `server/rooms.mjs`. L'host fa girare le regole (`src/combat/ffa.ts`: sala, fasi, chi è fuori, punti) e manda lo stato a tutti; come nel duello, ogni giocatore decide se è stato colpito. Se l'host esce la partita finisce. Posti per stanza: `PARTY_SEATS` in `src/net/party.ts` (il protocollo ne regge fino a 8); numeri della partita: `FFA_RULES` in `src/combat/rules.ts`.
 
 ---
 

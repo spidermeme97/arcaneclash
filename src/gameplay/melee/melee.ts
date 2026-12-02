@@ -50,7 +50,7 @@ import {
 import { WeaponModel } from './weaponModel';
 
 /** modalità in cui il corpo a corpo è attivo (nel duello il colpo viaggia in rete: vedi onRemoteStrike) */
-const MELEE_MODES = new Set(['sandbox', 'training', 'duel']);
+const MELEE_MODES = new Set(['sandbox', 'training', 'duel', 'ffa']);
 /** altezza del punto da cui parte il colpo (m sopra i piedi) */
 const STRIKE_HEIGHT = 1.35;
 /** bersagli colpiti al massimo da un colpo */

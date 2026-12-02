@@ -11,6 +11,7 @@ import { classPicker, type ClassChoice } from './classPicker';
 import { grimoirePicker, type GrimoireChoice, type GrimoirePresetChoice } from './grimoirePicker';
 import { GRIMOIRE_LIMITS, type Grimoire } from '../../combat';
 import { enemyChoice } from './enemyChoice';
+import { PARTY_SEATS } from '../../net/party';
 
 /** Un luogo della sandbox, per la schermata di scelta. */
 export interface SandboxPlace {
@@ -27,6 +28,7 @@ export interface UiActions {
   inSandbox(): boolean;
   startTraining(course?: 'spells' | 'parkour' | 'runes' | 'arts'): void;
   startDuel(kind: 'create' | 'join' | 'quick' | 'bot', code?: string): void;
+  startFfa(kind: 'create' | 'join', code?: string): void;
   setInputMode(mode: 'kbm' | 'hands'): void;
   updateSettings(patch: Partial<Settings>): void;
   resume(): void;
@@ -145,8 +147,9 @@ export class Screens {
     );
   }
 
-  duelMenu(prefillCode = ''): void {
+  duelMenu(prefillCode = '', ffaCode = ''): void {
     const input = h('input', { class: 'code-input', placeholder: t('duel.code'), maxLength: 6, value: prefillCode });
+    const ffaInput = h('input', { class: 'code-input', placeholder: t('duel.code'), maxLength: 6, value: ffaCode });
     this.mount(
       'duel',
       h('h2', {}, t('menu.duel')),
@@ -157,9 +160,17 @@ export class Screens {
         this.btn(t('duel.quick'), () => this.actions.startDuel('quick')),
         this.btn(t('duel.bot'), () => this.actions.startDuel('bot'), 'accent'),
       ),
+      // tutti contro tutti: stessa schermata, stanza con più posti
+      h('h3', {}, t('ffa.title')),
+      h('p', { class: 'muted' }, t('ffa.desc', { max: PARTY_SEATS })),
+      h('div', { class: 'stack' },
+        this.btn(t('ffa.create'), () => this.actions.startFfa('create')),
+        h('div', { class: 'row' }, ffaInput, this.btn(t('ffa.join'), () => this.actions.startFfa('join', ffaInput.value.trim().toUpperCase()))),
+      ),
       this.btn(t('menu.back'), () => this.menu(), 'ghost'),
     );
     if (prefillCode) input.focus();
+    else if (ffaCode) ffaInput.focus();
   }
 
   /** Scelta del grimorio (magie della partita); salva a ogni tocco. */

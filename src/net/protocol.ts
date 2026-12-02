@@ -6,6 +6,10 @@ export const PROTOCOL_VERSION = 1;
 
 const v3 = z.tuple([z.number(), z.number(), z.number()]);
 
+/** posti massimi di una stanza "tutti contro tutti" (limite del protocollo; la stanza può averne meno) */
+export const MAX_SEATS = 8;
+const seat = z.number().int().min(0).max(MAX_SEATS - 1);
+
 // ───────── server → client ─────────
 export const serverMessage = z.discriminatedUnion('t', [
   z.object({ t: z.literal('hello'), v: z.number() }),
@@ -65,7 +69,47 @@ export const gamePayload = z.discriminatedUnion('k', [
   // santuario aperto / Cerchio Minimo (lo specchio dell'avversario li apre uguali)
   z.object({ k: z.literal('dom'), a: z.enum(['open', 'circle']), p: v3 }),
   // colpo corpo a corpo andato a segno su di te (lo decide chi colpisce, la vittima lo applica a sé)
-  z.object({ k: z.literal('mel'), id: z.string().max(64), dmg: z.number().min(0).max(120), kb: v3, crit: z.boolean() }),
+  // to: posto della vittima nel tutti contro tutti (assente nel duello: la vittima è l'altro)
+  z.object({ k: z.literal('mel'), id: z.string().max(64), dmg: z.number().min(0).max(120), kb: v3, crit: z.boolean(), to: seat.optional() }),
+  // ── tutti contro tutti: stato della partita deciso dall'host (un posto per giocatore, null = posto vuoto) ──
+  z.object({
+    k: z.literal('fm'),
+    phase: z.enum(['waiting', 'countdown', 'fight', 'roundEnd', 'matchEnd']),
+    round: z.number().int().min(1).max(999),
+    hp: z.array(z.number().min(0).max(1000).nullable()).max(MAX_SEATS),
+    alive: z.array(z.boolean()).max(MAX_SEATS),
+    score: z.array(z.number().int().min(0).max(99)).max(MAX_SEATS),
+    t: z.number(),
+    winner: z.number().int().min(-1).max(MAX_SEATS - 1),
+  }),
 ]);
 export type GamePayload = z.infer<typeof gamePayload>;
 export type MatchPayload = Extract<GamePayload, { k: 'match' }>;
+export type FfaMatchPayload = Extract<GamePayload, { k: 'fm' }>;
+
+// ───────── stanze "tutti contro tutti" ─────────
+// Le stesse "cornici" viaggiano sul collegamento diretto (host ↔ ospite) e dal server al client.
+// d (il messaggio di gioco) si valida a parte con gamePayload: una cornice valida con d malformato si scarta.
+export const partyFrame = z.discriminatedUnion('c', [
+  /** sei entrato: il tuo posto e quelli già occupati */
+  z.object({ c: z.literal('welcome'), code: z.string().max(8), you: seat, peers: z.array(seat).max(MAX_SEATS), max: z.number().int().min(2).max(MAX_SEATS) }),
+  z.object({ c: z.literal('join'), i: seat }),
+  z.object({ c: z.literal('left'), i: seat }),
+  z.object({ c: z.literal('full') }),
+  /** messaggio di gioco: f = mittente (lo scrive chi inoltra), to = destinatario (assente = tutti) */
+  z.object({ c: z.literal('msg'), f: seat.optional(), to: seat.optional(), d: z.unknown() }),
+]);
+export type PartyFrame = z.infer<typeof partyFrame>;
+
+/** server → client nelle stanze "tutti contro tutti" (oltre a 'hello' ed 'error') */
+export const partyServerMessage = z.discriminatedUnion('t', [
+  z.object({ t: z.literal('hello'), v: z.number() }),
+  z.object({ t: z.literal('error'), code: z.string().max(32) }),
+  z.object({ t: z.literal('party'), m: z.unknown() }),
+]);
+
+export type PartyClientMessage =
+  | { t: 'party-create'; max: number }
+  | { t: 'party-join'; code: string }
+  | { t: 'party-send'; to?: number; d: GamePayload }
+  | { t: 'leave' };
