@@ -539,9 +539,30 @@ export class DuelMode implements GameMode {
     } else if (phase === 'roundEnd') {
       hud.message(this.winner === this.my ? t('duel.youWin') : t('duel.youLose'), 2500);
     } else if (phase === 'matchEnd') {
-      hud.message(`${this.winner === this.my ? t('duel.matchWin') : t('duel.matchLose')}\n${t('duel.rematch')}`, 60000);
+      hud.message('', 0);
+      this.showMatchEnd(false);
     }
+    if (phase !== 'matchEnd') hud.matchEnd(null);
     this.refreshHud();
+  }
+
+  /** fine partita: pannello con Rivincita (tocco, clic o R) e Torna al menu */
+  private showMatchEnd(waiting: boolean): void {
+    this.game.services.get(S.hud).matchEnd({
+      title: this.winner === this.my ? t('duel.matchWin') : t('duel.matchLose'),
+      onRematch: () => this.requestRematch(),
+      waiting,
+    });
+  }
+
+  /** l'host riparte subito; l'ospite chiede la rivincita all'host */
+  private requestRematch(): void {
+    if (this.phase !== 'matchEnd') return;
+    if (this.isHost) this.restartMatch();
+    else {
+      this.link?.send({ k: 'rematch' });
+      this.showMatchEnd(true);
+    }
   }
 
   private respawnLocal(): void {
@@ -605,10 +626,7 @@ export class DuelMode implements GameMode {
     // eventi locali della modalità
     for (const e of input.frame.events) {
       if (e.type === 'view') player.toggleView();
-      if (e.type === 'reset' && this.phase === 'matchEnd') {
-        if (this.isHost) this.restartMatch();
-        else this.link?.send({ k: 'rematch' });
-      }
+      if (e.type === 'reset' && this.phase === 'matchEnd') this.requestRematch();
     }
 
     // stato del giocatore a 20 Hz
@@ -687,6 +705,7 @@ export class DuelMode implements GameMode {
     s.get(S.player).despawn();
     s.get(S.player).canMove = true;
     s.get(S.hud).setDuel(null);
+    s.get(S.hud).matchEnd(null);
   }
 }
 

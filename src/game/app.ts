@@ -292,6 +292,10 @@ export class App implements UiActions {
           hud.onMenu = () => {
             if (!app.screens.active && ctx.services.get(S.modes).current?.id !== 'menu') app.pause();
           };
+          hud.onQuit = () => {
+            hud.matchEnd(null);
+            void app.quitToMenu();
+          };
           ctx.events.on('toast', (e) => hud.toast(e.text, e.kind, e.ms, e.short));
         },
       }),

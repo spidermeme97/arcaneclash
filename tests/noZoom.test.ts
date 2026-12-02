@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DOUBLE_TAP_MS, lockPageZoom, type ZoomGuardTarget } from '../src/systems/input/noZoom';
+import { DOUBLE_TAP_MS, isGameSurface, lockPageZoom, type ZoomGuardTarget } from '../src/systems/input/noZoom';
 
 class FakeTarget implements ZoomGuardTarget {
   fns = new Map<string, (e: Event) => void>();
@@ -48,5 +48,20 @@ describe('niente zoom sui telefoni', () => {
     expect(t.fire('touchmove', { target: menu, touches: [1, 2] })).toBe(false);
     off();
     expect(t.fns.size).toBe(0);
+  });
+});
+
+describe('superfici di gioco', () => {
+  /** elemento finto: closest risponde in base agli antenati dichiarati */
+  const el = (...ancestors: string[]) =>
+    ({ closest: (sel: string) => (sel.split(',').some((s) => ancestors.includes(s.trim())) ? {} : null) }) as unknown as Element;
+
+  it('i comandi del HUD sono di gioco, i menu e il pannello di fine partita no', () => {
+    expect(isGameSurface(el('.hud'))).toBe(true);
+    expect(isGameSurface(el('.touch-ui'))).toBe(true);
+    expect(isGameSurface(el('.screens', '#app'))).toBe(false);
+    // Rivincita toccata due volte di fila deve ricevere il click
+    expect(isGameSurface(el('.match-end', '.hud'))).toBe(false);
+    expect(isGameSurface(null)).toBe(false);
   });
 });

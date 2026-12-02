@@ -47,6 +47,6 @@ export function lockPageZoom(target: ZoomGuardTarget, isGameTarget: (t: EventTar
 export function isGameSurface(t: EventTarget | null): boolean {
   const el = t as Element | null;
   if (!el || typeof el.closest !== 'function') return false;
-  if (el.closest('.screens')) return false;
+  if (el.closest('.screens, .match-end')) return false;
   return !!el.closest('.touch-ui, .hud, canvas, #app');
 }

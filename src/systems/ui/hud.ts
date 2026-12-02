@@ -170,6 +170,20 @@ export class Hud {
   /** pulsante del menu in alto a sinistra (pausa: impostazioni, esci): lo collega l'App */
   onMenu: (() => void) | null = null;
   private menuBtn = h('button', { class: 'menu-btn', type: 'button', onclick: () => this.onMenu?.() });
+  /** «Torna al menu» del pannello di fine partita: lo collega l'App */
+  onQuit: (() => void) | null = null;
+  private endTitle = h('div', { class: 'match-end-title' });
+  private endRematch = h('button', { class: 'btn accent', type: 'button' });
+  private endKey = h('div', { class: 'match-end-key' });
+  private endQuit = h('button', { class: 'btn ghost', type: 'button', onclick: () => this.onQuit?.() });
+  private endPanel = h(
+    'div',
+    { class: 'match-end hidden', role: 'dialog' },
+    this.endTitle,
+    h('div', { class: 'match-end-actions' }, this.endRematch, this.endQuit),
+    this.endKey,
+  );
+  private endOnRematch: (() => void) | null = null;
 
   constructor(parent: HTMLElement) {
     this.menuBtn.innerHTML =
@@ -201,7 +215,12 @@ export class Hud {
       this.wheel.el,
       this.menuBtn,
       this.meters.el,
+      this.endPanel,
     );
+    this.endRematch.addEventListener('click', () => {
+      if (!this.endOnRematch || this.endRematch.disabled) return;
+      this.endOnRematch();
+    });
     parent.appendChild(this.root);
   }
 
@@ -255,6 +274,21 @@ export class Hud {
     if (now) return void item.el.remove();
     item.el.classList.add('out');
     setTimeout(() => item.el.remove(), 350);
+  }
+
+  /**
+   * Pannello di fine partita, toccabile (telefono) e cliccabile: Rivincita e Torna al menu.
+   * null lo chiude. waiting = la rivincita è chiesta e aspetta l'avversario.
+   */
+  matchEnd(end: { title: string; onRematch: () => void; waiting?: boolean } | null): void {
+    this.endPanel.classList.toggle('hidden', !end);
+    this.endOnRematch = end ? end.onRematch : null;
+    if (!end) return;
+    this.endTitle.textContent = end.title;
+    this.endRematch.textContent = end.waiting ? t('duel.rematchSent') : t('duel.rematch');
+    this.endRematch.disabled = !!end.waiting;
+    this.endQuit.textContent = t('pause.menu');
+    this.endKey.textContent = t('duel.rematchKey');
   }
 
   message(text: string, ms = 1500): void {
