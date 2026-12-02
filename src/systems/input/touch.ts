@@ -109,6 +109,7 @@ const ICONS = {
   melee: SVG('<path d="M7 11V7.5a1.5 1.5 0 0 1 3 0V11"/><path d="M10 10V6.5a1.5 1.5 0 0 1 3 0V10"/><path d="M13 10V7.5a1.5 1.5 0 0 1 3 0V12"/><path d="M7 10.5a1.5 1.5 0 0 0-3 0V13c0 4.4 3 7.5 7 7.5h1c3.3 0 5-2.6 5-6V11"/>'),
   chant: SVG('<path d="M12 3 5 7v10l7 4 7-4V7l-7-4Z"/><path d="M12 8v8M9 10.5l3-2.5 3 2.5"/>'),
   weapon: SVG('<path d="M14.5 4.5 19.5 4.5 19.5 9.5 9 20 4 15 14.5 4.5Z"/><path d="M7 13l4 4M3 21l2.5-2.5"/>'),
+  arts: SVG('<path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/><path d="m12 7.5 1.6 2.9 2.9 1.6-2.9 1.6L12 16.5l-1.6-2.9L7.5 12l2.9-1.6Z"/>'),
   breath: SVG('<path d="M12 21c-4-2.5-7-5.6-7-9.2A3.8 3.8 0 0 1 12 9.5a3.8 3.8 0 0 1 7 2.3c0 3.6-3 6.7-7 9.2Z"/><path d="M12 13v4M10 15h4"/>'),
 };
 
@@ -201,6 +202,15 @@ export class TouchDevice {
   // pulsanti delle azioni dei moduli
   private actions = new ActionQueue();
   private actionBtns: Array<{ id: TouchActionId; el: HTMLButtonElement; shown: boolean; fill: number }> = [];
+  // "Arti": le azioni meno frequenti in una colonna che si apre al tocco
+  private artsBtn: HTMLButtonElement;
+  private artsOpen = false;
+  private artsReady = false;
+  private artsTouched = 0;
+  // ruota degli incantesimi: chiusa, si apre toccando il nome della magia sopra Lancia
+  private wheelOpen = false;
+  private chipPointer = -1;
+  private chipX = 0;
 
   constructor(
     private host: HTMLElement,
@@ -261,9 +271,10 @@ export class TouchDevice {
     this.runeSvg.setAttribute('class', 'rune-trail hidden');
     this.runeTrail = document.createElementNS(ns, 'polyline');
     this.runeSvg.appendChild(this.runeTrail);
+    this.runeBtn.classList.add('tb-act');
     const cluster = document.createElement('div');
     cluster.className = 'touch-cluster';
-    cluster.append(this.castBtn, this.shieldBtn, jump, dash, this.runeBtn);
+    cluster.append(this.castBtn, this.shieldBtn, jump, dash);
     // pulsanti delle meccaniche: fila in basso al centro (orizzontale), colonna sopra il joystick (verticale)
     const acts = document.createElement('div');
     acts.className = 'touch-acts';
@@ -280,6 +291,7 @@ export class TouchDevice {
         }
         el.classList.add('on');
         this.actions.press(a.id);
+        this.artsTouched = e.timeStamp;
         this.buzz(10);
       });
       const off = () => {
@@ -289,17 +301,33 @@ export class TouchDevice {
       el.addEventListener('pointerup', off);
       el.addEventListener('pointercancel', off);
       this.actionBtns.push({ id: a.id, el, shown: false, fill: -2 });
-      acts.appendChild(el);
+      // il corpo a corpo si usa spesso: sta accanto a Lancia; il resto è raccolto in "Arti"
+      if (a.id === 'melee') cluster.appendChild(el);
+      else acts.appendChild(el);
     }
+    acts.appendChild(this.runeBtn);
+    this.artsBtn = btn('tb-arts', ICONS.arts, t('touch.arts'));
+    this.artsBtn.addEventListener('pointerdown', (e) => {
+      if (!this.enabled) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.setWheel(false);
+      this.setArts(!this.artsOpen);
+      this.buzz(8);
+    });
+    const arts = document.createElement('div');
+    arts.className = 'touch-arts';
+    arts.append(acts, this.artsBtn);
     const top = document.createElement('div');
     top.className = 'touch-top';
     top.append(view, pause);
-    this.root.append(moveZone, lookZone, this.runeSvg, cluster, acts, top);
+    this.root.append(moveZone, lookZone, this.runeSvg, cluster, arts, top);
     host.appendChild(this.root);
 
     // dita che si muovono o si alzano ovunque (anche fuori dal pulsante da cui sono partite)
     window.addEventListener('pointermove', this.move, { passive: false });
     window.addEventListener('pointerup', this.up);
+    window.addEventListener('pointerup', this.onChipUp);
     window.addEventListener('pointercancel', this.up);
     window.addEventListener('blur', this.releaseAll);
     document.addEventListener('visibilitychange', this.releaseAll);
@@ -331,8 +359,42 @@ export class TouchDevice {
     }
   }
 
+  private setArts(on: boolean): void {
+    if (on === this.artsOpen) return;
+    this.artsOpen = on;
+    this.artsTouched = performance.now();
+    this.root.classList.toggle('arts-open', on);
+    this.artsBtn.classList.toggle('on', on);
+  }
+
+  private setWheel(on: boolean): void {
+    if (on === this.wheelOpen) return;
+    this.wheelOpen = on;
+    document.documentElement.classList.toggle('wheel-open', on);
+  }
+
+  /** Scorrimento sul nome della magia: la successiva o la precedente (in giro). */
+  private cycleSpell(step: number): void {
+    const slots = this.host.querySelectorAll('.spellbar .slot');
+    const n = slots.length;
+    if (!n) return;
+    let cur = 0;
+    for (let i = 0; i < n; i++) if (slots[i]!.classList.contains('selected')) cur = i;
+    this.selectIndex = (cur + step + n) % n;
+    this.buzz(6);
+  }
+
+  private readonly onChipUp = (e: PointerEvent): void => {
+    if (e.pointerId !== this.chipPointer) return;
+    this.chipPointer = -1;
+    const dx = e.clientX - this.chipX;
+    if (Math.abs(dx) > 28) this.cycleSpell(dx < 0 ? 1 : -1);
+    else this.setWheel(!this.wheelOpen);
+  };
+
   /** Modalità runa: il prossimo tratto sul lato destro è un disegno, non uno sguardo. */
   private armRune(on: boolean): void {
+    if (on) this.setArts(false);
     this.runeArmed = on;
     this.runeBtn.classList.toggle('armed', on);
     this.root.classList.toggle('drawing', on);
@@ -342,6 +404,8 @@ export class TouchDevice {
     if (!this.enabled) return;
     e.preventDefault();
     e.stopPropagation();
+    this.setWheel(false);
+    if (role === 'move' || role === 'look') this.setArts(false);
     if (role === 'look' && this.runeArmed) {
       role = 'rune';
       this.runePoints = [{ x: e.clientX, y: e.clientY }];
@@ -469,7 +533,9 @@ export class TouchDevice {
 
   /** Mostra solo i pulsanti delle azioni disponibili e aggiorna il loro anello (scritture DOM solo se cambia). */
   private refreshActions(): void {
+    let ready = false;
     for (const b of this.actionBtns) {
+      if (b.shown && b.id !== 'melee' && b.fill >= 1) ready = true;
       const show = this.actionAvailable(b.id);
       if (show !== b.shown) {
         b.shown = show;
@@ -490,17 +556,36 @@ export class TouchDevice {
         }
       }
     }
+    if (ready !== this.artsReady) {
+      this.artsReady = ready;
+      this.artsBtn.classList.toggle('ready', ready);
+    }
   }
 
   private readonly onSlot = (e: PointerEvent): void => {
     if (!this.enabled || !this.isActive()) return;
-    const slot = (e.target as HTMLElement | null)?.closest?.('.spellbar .slot');
+    const target = e.target as HTMLElement | null;
+    if (target?.closest?.('.spell-name')) {
+      e.preventDefault();
+      e.stopPropagation();
+      this.chipPointer = e.pointerId;
+      this.chipX = e.clientX;
+      this.setArts(false);
+      return;
+    }
+    const slot = target?.closest?.('.spellbar .slot');
     if (!slot?.parentElement) return;
+    this.setWheel(false);
     e.preventDefault();
     e.stopPropagation();
     this.selectIndex = Array.prototype.indexOf.call(slot.parentElement.children, slot) as number;
     this.buzz(6);
   };
+
+  private anyActionHeld(): boolean {
+    for (const b of this.actionBtns) if (this.actions.isHeld(b.id)) return true;
+    return false;
+  }
 
   private holding(role: Role): Finger | undefined {
     for (const f of this.fingers.values()) if (f.role === role) return f;
@@ -513,7 +598,11 @@ export class TouchDevice {
     if (active !== this.shown) {
       this.shown = active;
       this.root.classList.toggle('hidden', !active);
-      if (!active) this.releaseAll();
+      if (!active) {
+        this.releaseAll();
+        this.setWheel(false);
+        this.setArts(false);
+      }
     }
     if (active) {
       if (this.pausePressed) frame.events.push({ type: 'pause' });
@@ -521,6 +610,7 @@ export class TouchDevice {
       if (this.selectIndex >= 0) frame.events.push({ type: 'select', index: this.selectIndex });
       if (this.runeResult) frame.events.push({ type: 'gesture', id: this.runeResult, hand: 'main', strength: 1 });
       this.refreshActions();
+      if (this.artsOpen && performance.now() - this.artsTouched > 6000 && !this.anyActionHeld()) this.setArts(false);
       this.actions.flush(frame);
       frame.move.x += this.stick.x;
       frame.move.z += this.stick.z;

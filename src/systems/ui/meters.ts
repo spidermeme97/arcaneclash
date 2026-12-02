@@ -2,6 +2,7 @@
 // sopra la barra degli incantesimi. Ogni modulo chiede la sua barra con un id e la aggiorna a ogni frame:
 // il DOM si tocca solo quando il valore cambia davvero (niente lavoro inutile per frame).
 import { h } from './dom';
+import { iconEl } from './icons';
 
 export interface MeterOptions {
   /** testo corto accanto alla barra (già tradotto) */
@@ -10,6 +11,8 @@ export interface MeterOptions {
   color: string;
   /** ordine nel contenitore (più basso = più in alto) */
   order?: number;
+  /** icona (id di icons.ts) al posto dell'etichetta sugli schermi piccoli */
+  icon?: string;
 }
 
 export interface MeterState {
@@ -35,7 +38,9 @@ export class HudMeter {
     this.fill.style.background = opts.color;
     this.label = h('span', { class: 'meter-label' }, opts.label);
     this.textEl = h('span', { class: 'meter-text' });
-    this.el = h('div', { class: 'meter' }, this.label, h('div', { class: 'meter-track' }, this.fill), this.textEl);
+    const icon = opts.icon ? iconEl(opts.icon, '', 'meter-icon') : null;
+    if (icon) icon.style.color = opts.color;
+    this.el = h('div', { class: `meter${icon ? ' has-icon' : ''}`, title: opts.label }, icon, this.label, h('div', { class: 'meter-track' }, this.fill), this.textEl);
     this.el.style.order = String(opts.order ?? 0);
   }
 

@@ -453,7 +453,7 @@ export class DomainSystem {
 
   private updateMeter(local: string, visible: boolean): void {
     const hud = this.game.services.get(S.hud);
-    const meter = hud.meters.get('resonance', { label: t('domain.meter'), color: '#b98cff', order: 30 });
+    const meter = hud.meters.get('resonance', { label: t('domain.meter'), color: '#b98cff', order: 30, icon: 'm-resonance' });
     if (!this.meterTagged) {
       this.meterTagged = true;
       meter.el.classList.add('meter-resonance');

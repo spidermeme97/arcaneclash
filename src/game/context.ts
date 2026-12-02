@@ -46,7 +46,8 @@ export interface GameEvents {
   'theme.changed': { themeId: string };
   'scene.reset': Record<string, never>;
   'mode.changed': { mode: string };
-  'toast': { text: string; kind?: 'info' | 'warn' | 'error'; ms?: number };
+  /** short: una riga da mostrare subito (il testo completo si apre al tocco) */
+  'toast': { text: string; kind?: 'info' | 'warn' | 'error'; ms?: number; short?: string };
   'pause.changed': { paused: boolean };
   'debris.burst': { count: number; point: Vec3Tuple };
   'shield.blocked': { perfect: boolean; broke: boolean };

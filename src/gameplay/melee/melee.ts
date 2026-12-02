@@ -115,7 +115,7 @@ export class MeleeSystem {
     s.get(S.render).camera.add(this.model.group);
     this.indicator = h('div', { class: 'melee-spark hidden' }, h('div', { class: 'melee-spark-ring' }));
     this.game.uiRoot.append(this.indicator);
-    this.meter = s.get(S.hud).meters.get('vigor', { label: t('melee.vigor'), color: '#f2b84b', order: 20 });
+    this.meter = s.get(S.hud).meters.get('vigor', { label: t('melee.vigor'), color: '#f2b84b', order: 20, icon: 'm-vigor' });
     this.meter.show(false);
   }
 
@@ -432,7 +432,8 @@ export class MeleeSystem {
     }
     if (on && !this.hintShown) {
       this.hintShown = true;
-      this.game.events.emit('toast', { text: t('melee.hint'), ms: 6000 });
+      const touch = document.documentElement.classList.contains('touch-on');
+      this.game.events.emit('toast', { text: t(touch ? 'melee.hint.touch' : 'melee.hint'), short: t('melee.hint.short'), ms: 6000 });
     }
     if (this.castSparkPending) {
       this.castSparkPending = false;

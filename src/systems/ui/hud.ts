@@ -6,6 +6,9 @@ import { iconEl, iconSvg } from './icons';
 import { loc, t, type I18nKey } from './i18n';
 import { RadialWheel } from './radial';
 import { HudMeters } from './meters';
+import { ToastQueue, planToast } from './toastPlan';
+
+interface ToastItem { el: HTMLDivElement; textEl: HTMLDivElement; count: HTMLSpanElement; timer: number; full: string | null; open: boolean }
 import { HAND_BONES } from '../gestures/landmarks';
 import type { HandInput } from '../gestures/handInput';
 import type { HandObservation } from '../../adapters/handtracking/source';
@@ -138,6 +141,7 @@ export class Hud {
   private shieldFill: HTMLDivElement;
   private hint = h('div', { class: 'hint' });
   private toasts = h('div', { class: 'toasts' });
+  private toastQueue = new ToastQueue<ToastItem>();
   private stats = h('pre', { class: 'stats hidden' });
   private center = h('div', { class: 'center-msg' });
   private clickToPlay = h('div', { class: 'click-to-play hidden' }, t('hud.clickToPlay'));
@@ -202,11 +206,51 @@ export class Hud {
     this.root.classList.toggle('hidden', !v);
   }
 
-  toast(text: string, kind: 'info' | 'warn' | 'error' = 'info', ms = 2500): void {
-    const el = h('div', { class: `toast ${kind}`, role: 'status' }, iconEl(kind === 'info' ? 'bulb' : 'info', '', 'toast-icon'), h('div', { class: 'toast-text' }, text));
-    this.toasts.appendChild(el);
-    setTimeout(() => el.classList.add('out'), ms);
-    setTimeout(() => el.remove(), ms + 400);
+  /**
+   * Avviso breve in alto: una riga (i testi lunghi si aprono al tocco), al massimo due insieme,
+   * niente doppioni (uno uguale riparte e mostra ×N), un tocco lo chiude.
+   */
+  toast(text: string, kind: 'info' | 'warn' | 'error' = 'info', ms = 2500, short?: string): void {
+    const plan = planToast(text, { short, ms });
+    const r = this.toastQueue.push(`${kind}|${plan.line}`, () => {
+      const textEl = h('div', { class: 'toast-text' }, plan.line);
+      const count = h('span', { class: 'toast-count' });
+      const el = h('div', { class: `toast ${kind}${plan.full ? ' more' : ''}`, role: 'status' }, iconEl(kind === 'info' ? 'bulb' : 'info', '', 'toast-icon'), textEl, count);
+      const item: ToastItem = { el, textEl, count, timer: 0, full: plan.full, open: false };
+      el.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        if (item.full && !item.open) {
+          // primo tocco: mostra tutto il testo e resta finché non lo richiudi
+          item.open = true;
+          el.classList.add('open');
+          textEl.textContent = item.full;
+          clearTimeout(item.timer);
+        } else this.dropToast(item);
+      });
+      this.toasts.appendChild(el);
+      return item;
+    });
+    for (const old of r.evicted) this.dropToast(old, true);
+    const item = r.item;
+    if (!r.isNew) {
+      item.count.textContent = `×${r.count}`;
+      item.el.classList.remove('bump');
+      void item.el.offsetWidth;
+      item.el.classList.add('bump');
+    }
+    if (!item.open) {
+      clearTimeout(item.timer);
+      item.timer = window.setTimeout(() => this.dropToast(item), plan.ms);
+    }
+  }
+
+  private dropToast(item: ToastItem, now = false): void {
+    clearTimeout(item.timer);
+    this.toastQueue.remove(item);
+    if (now) return void item.el.remove();
+    item.el.classList.add('out');
+    setTimeout(() => item.el.remove(), 350);
   }
 
   message(text: string, ms = 1500): void {

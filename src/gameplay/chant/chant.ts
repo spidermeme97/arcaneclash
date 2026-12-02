@@ -73,7 +73,8 @@ export class ChantSystem {
       // la prima volta nella sandbox: come si intona (una volta per sessione)
       if (e.mode === 'sandbox' && !this.hinted) {
         this.hinted = true;
-        g.events.emit('toast', { text: t('help.chant'), ms: 9000 });
+        const touch = document.documentElement.classList.contains('touch-on');
+        g.events.emit('toast', { text: t(touch ? 'help.chant.touch' : 'help.chant'), short: t('help.chant.short'), ms: 9000 });
       }
     });
   }
@@ -151,7 +152,7 @@ export class ChantSystem {
     const visible = on && (st.ready > 0 || st.holding || st.chain > 0);
     if (!this.meter) {
       if (!visible) return;
-      this.meter = this.game.services.get(S.hud).meters.get('chant', { label: t('chant.label'), color: CHANT_COLOR, order: 40 });
+      this.meter = this.game.services.get(S.hud).meters.get('chant', { label: t('chant.label'), color: CHANT_COLOR, order: 40, icon: 'm-chant' });
     }
     const m = this.meter;
     m.show(visible);

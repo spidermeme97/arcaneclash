@@ -291,7 +291,7 @@ export class App implements UiActions {
           hud.onMenu = () => {
             if (!app.screens.active && ctx.services.get(S.modes).current?.id !== 'menu') app.pause();
           };
-          ctx.events.on('toast', (e) => hud.toast(e.text, e.kind, e.ms));
+          ctx.events.on('toast', (e) => hud.toast(e.text, e.kind, e.ms, e.short));
         },
       }),
       definePlugin<GameContext>({
@@ -754,7 +754,7 @@ export class App implements UiActions {
     this.lowLightFor = bad ? this.lowLightFor + dt : 0;
     if (this.lowLightFor > 3) {
       this.lowLightWarned = true;
-      this.game.events.emit('toast', { text: t('toast.lowLight'), kind: 'warn', ms: 7000 });
+      this.game.events.emit('toast', { text: t('toast.lowLight'), short: t('toast.lowLight.short'), kind: 'warn', ms: 7000 });
     }
   }
 

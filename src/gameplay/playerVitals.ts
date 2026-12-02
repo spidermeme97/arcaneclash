@@ -66,7 +66,7 @@ export class PlayerVitals {
     this.offCombat = this.game.events.on('combat', (e) => {
       if (e.type === 'death' && e.targetId === s.get(S.spells).casterId) this.fall();
     });
-    this.meter = s.get(S.hud).meters.get('player-hp', { label: t('enemies.hp'), color: HP_COLOR, order: 0 });
+    this.meter = s.get(S.hud).meters.get('player-hp', { label: t('enemies.hp'), color: HP_COLOR, order: 0, icon: 'm-heart' });
     this.meter.el.classList.add('player-hp');
     this.meter.setLabel(t('enemies.hp'));
     this.meter.show(true);
