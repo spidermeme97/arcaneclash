@@ -22,6 +22,10 @@ export interface PoseParams {
   riseSpeed: number;
   /** gesto Spazzata: velocità minima di lato con la mano di taglio (mani / s) */
   sweepSpeed: number;
+  /** il pizzico si considera lasciato anche se pollice e indice si allontanano di tanto dal minimo recente */
+  pinchRelease: number;
+  /** il pugno si considera aperto anche se le dita si riaprono di tanto rispetto al minimo recente */
+  fistRelease: number;
 }
 
 export const DEFAULT_POSE_PARAMS: PoseParams = {
@@ -35,6 +39,8 @@ export const DEFAULT_POSE_PARAMS: PoseParams = {
   pullRate: 0.9,
   riseSpeed: 1.6,
   sweepSpeed: 2.6,
+  pinchRelease: 0.28,
+  fistRelease: 0.3,
 };
 
 export interface PoseDefinition {
@@ -65,9 +71,22 @@ interface PoseState {
   since: number;
 }
 
+/**
+ * Per quanto (ms) le pose restano come erano quando il tracker perde la mano. Con mosso, sfondo disordinato
+ * o poca luce MediaPipe salta spesso qualche frame proprio mentre la mano si apre di scatto: senza questa
+ * memoria il pugno "cadrebbe" da solo e, alla ricomparsa, un pugno ancora chiuso verrebbe letto come rilascio.
+ * Le sequenze decidono da sole cosa fare quando la mano manca (con `lostMs`).
+ */
+export const POSE_LOST_GRACE_MS = 900;
+
 export class PoseTracker {
   private states = new Map<string, PoseState>();
   readonly active: Record<string, boolean> = {};
+  /** vedi POSE_LOST_GRACE_MS (0 = le pose cadono appena la mano sparisce) */
+  lostGraceMs = POSE_LOST_GRACE_MS;
+  private lastSeen = Number.NEGATIVE_INFINITY;
+  /** mano persa da poco: pose congelate dentro, spente fuori */
+  private hidden = false;
 
   constructor(private defs: () => PoseDefinition[], public params: PoseParams = { ...DEFAULT_POSE_PARAMS }) {}
 
@@ -77,6 +96,32 @@ export class PoseTracker {
 
   update(f: HandFeatures | null, now: number): void {
     const defs = this.defs();
+    if (f) {
+      this.lastSeen = now;
+    } else if (now - this.lastSeen <= this.lostGraceMs) {
+      // Mano persa da poco: lo stato interno resta congelato (nessun cambio a metà, niente attese in corso),
+      // ma verso l'esterno nessuna posa è attiva: chi legge non deve reagire a una mano che non c'è.
+      // Alla ricomparsa l'isteresi riparte dallo stato congelato: un pugno ancora chiuso resta pugno.
+      this.hidden = true;
+      for (const d of defs) {
+        const st = this.state(d.id, now);
+        st.pendingSince = null;
+        this.active[d.id] = false;
+      }
+      return;
+    } else {
+      // persa da troppo: tutto spento subito (l'attesa di uscita è già passata mentre era congelata)
+      this.hidden = false;
+      for (const d of defs) {
+        const st = this.state(d.id, now);
+        if (st.active) st.since = now;
+        st.active = false;
+        st.pendingSince = null;
+        this.active[d.id] = false;
+      }
+      return;
+    }
+    this.hidden = false;
     // 1) candidati grezzi
     const candidate = this.candidate;
     const best = this.best;
@@ -115,11 +160,14 @@ export class PoseTracker {
   }
 
   heldMs(id: string, now: number): number {
+    if (this.hidden) return 0;
     const st = this.states.get(id);
     return st?.active ? now - st.since : 0;
   }
 
   reset(now: number): void {
+    this.lastSeen = Number.NEGATIVE_INFINITY;
+    this.hidden = false;
     for (const st of this.states.values()) {
       st.active = false;
       st.pendingSince = null;

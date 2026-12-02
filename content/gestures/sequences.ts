@@ -9,6 +9,7 @@ const lowered = (c: SequenceContext) => !!c.features && c.features.cursor.y > 1.
 
 /**
  * Alza la mano aperta (almeno 3 dita distese) per 300 ms per agganciare il controllo.
+ * Dopo una perdita, per 4 s basta rialzarla per 60 ms (riaggancio rapido).
  * Si sgancia perdendo la mano per ~1,5 s oppure abbassandola sotto la scatola per 0,7 s
  * (così il braccio a riposo, con le dita piegate, non viene scambiato per un pugno).
  */
@@ -34,7 +35,14 @@ export const engage = defineSequence({
         { to: 'lost', when: (c) => c.inStateMs > 700 || c.lostMs > 1500 },
       ],
     },
-    lost: { enter: 'disengaged', on: [{ to: 'idle', when: () => true }] },
+    lost: { enter: 'disengaged', on: [{ to: 'recent', when: () => true }] },
+    // appena persa: per qualche secondo basta rialzare la mano (anche solo un attimo) per riagganciare
+    recent: {
+      on: [
+        { to: 'engaged', when: (c) => c.present && c.heldMs('hand-up') >= 60 && !lowered(c) },
+        { to: 'idle', when: (c) => c.inStateMs > 4000 },
+      ],
+    },
   },
 });
 
@@ -64,7 +72,10 @@ export const trigger = defineSequence({
         { to: 'cancelled', when: (c) => c.stateOf('thrust') === 'fired' || c.stateOf('pull') === 'fired' },
         // all'apertura si aspetta un attimo (max 120 ms) per capire se è una Spinta
         { to: 'released', when: (c) => c.present && !c.pose('pinch') && !c.pose('fist') && c.stateOf('thrust') !== 'opening' },
-        { to: 'cancelled', when: (c) => c.lostMs > 300 },
+        // mano persa: si aspetta che ricompaia (le pose restano congelate ~0,9 s). Se ricompare aperta è un
+        // rilascio (aprire di scatto la mano spesso la "sfoca" e il tracker la perde per qualche frame);
+        // se ricompare chiusa la carica continua. Solo se resta persa a lungo la carica si annulla.
+        { to: 'cancelled', when: (c) => c.lostMs > 850 },
       ],
     },
     released: { enter: 'trigger.release', on: [{ to: 'idle', when: () => true }] },

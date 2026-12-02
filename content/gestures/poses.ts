@@ -43,7 +43,10 @@ export const fist = definePose({
   priority: 3,
   enterMs: 70,
   exitMs: 60,
-  test: (f, p, was) => allFingers(f.extension, p, was, fold),
+  // per uscire basta che le dita si riaprano DI TANTO rispetto a un attimo prima, anche se restano sotto la
+  // soglia assoluta (mano vista male, calibrazione storta): così il rilascio non si perde. La stessa condizione
+  // vale in entrata: una mano che si sta riaprendo a metà non "riprende" il pugno (niente doppio lancio).
+  test: (f, p, was) => allFingers(f.extension, p, was, fold) && f.openRise < p.fistRelease,
 });
 
 export const point = definePose({
@@ -82,7 +85,9 @@ export const pinch = definePose({
   id: 'pinch',
   enterMs: 40,
   exitMs: 60,
-  test: (f, p, was) => f.pinchRatio < (was ? p.pinchOpen : p.pinchClose),
+  // uscita: sopra la soglia aperta OPPURE pollice e indice si sono allontanati molto dal minimo recente
+  // (in entrata la risalita è ~0, perché chiudendo il minimo scende insieme al valore)
+  test: (f, p, was) => f.pinchRatio < (was ? p.pinchOpen : p.pinchClose) && f.pinchRise < p.pinchRelease,
 });
 
 /**

@@ -44,6 +44,8 @@ export class DebugPanel {
       g.add(p, 'folded', 0.6, 1.4, 0.01).name('Dito piegato <');
       g.add(p, 'pinchClose', 0.1, 0.6, 0.01).name('Pizzico chiuso <');
       g.add(p, 'pinchOpen', 0.2, 0.8, 0.01).name('Pizzico aperto >');
+      g.add(p, 'pinchRelease', 0.1, 0.6, 0.01).name('Pizzico: rilascio se risale >');
+      g.add(p, 'fistRelease', 0.1, 0.6, 0.01).name('Pugno: rilascio se si apre >');
       g.add(p, 'pushIn', 1.05, 1.6, 0.01).name('Scudo: spinta per alzare >');
       g.add(p, 'pushOut', 1.0, 1.3, 0.01).name('Scudo: resta alzato finché >');
       g.add(p, 'thrustRate', 0.3, 2.5, 0.05).name('Spinta: velocità >');
