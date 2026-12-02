@@ -29,6 +29,47 @@ type Phase = 'waiting' | 'countdown' | 'fight' | 'roundEnd' | 'matchEnd';
 const WARD_COOLDOWN = 6;
 const WINDUP = 0.5;
 
+export interface BotSpell {
+  id: string;
+  weight: number;
+  /** carica minima e massima del lancio */
+  charge: [number, number];
+}
+
+/** Il vecchio trio: fuoco, fulmine, gelo. */
+export const DEFAULT_BOT_SPELLS: readonly BotSpell[] = [
+  { id: 'fireball', weight: 5, charge: [0.3, 0.9] },
+  { id: 'lightning', weight: 3, charge: [0.5, 0.5] },
+  { id: 'frost', weight: 2, charge: [0.5, 0.5] },
+];
+
+/** Scelta pesata (r in [0,1)). */
+export function pickBotSpell(pool: readonly BotSpell[], r: number): BotSpell {
+  const list = pool.length ? pool : DEFAULT_BOT_SPELLS;
+  let total = 0;
+  for (const s of list) total += s.weight;
+  let x = r * total;
+  for (const s of list) {
+    x -= s.weight;
+    if (x < 0) return s;
+  }
+  return list[list.length - 1]!;
+}
+
+/** Magie che il bot sa usare: lanci a raggio (il bot non manda un punto mirato), niente canalizzati, auto-lanci o trucchi (Scambio, Chiodi). */
+export interface BotSpellInfo {
+  id: string;
+  castMode: 'instant' | 'charge' | 'channel';
+  aim: 'ray' | 'point' | 'self';
+  effectTypes: readonly string[];
+}
+const BOT_SKIP_EFFECTS = new Set(['swap', 'nail', 'recoil', 'stillField', 'ward', 'rewind', 'regrow']);
+export function botSpellsFrom(spells: readonly BotSpellInfo[]): BotSpell[] {
+  return spells
+    .filter((s) => s.castMode !== 'channel' && s.aim === 'ray' && !s.effectTypes.some((t) => BOT_SKIP_EFFECTS.has(t)))
+    .map((s) => ({ id: s.id, weight: s.castMode === 'charge' ? 3 : 2, charge: s.castMode === 'charge' ? [0.3, 0.9] : [0.5, 0.5] }));
+}
+
 export class BotLink implements DuelLink {
   readonly isBot = true;
   index = 0; // il giocatore è l'host
@@ -60,7 +101,13 @@ export class BotLink implements DuelLink {
   private target = new THREE.Vector3();
   private tmp = new THREE.Vector3();
 
-  constructor(private world: BotWorld, spawn: [number, number], private difficulty = 0.5) {
+  constructor(
+    private world: BotWorld,
+    spawn: [number, number],
+    private difficulty = 0.5,
+    /** magie del bot (il suo grimorio): id, peso nella scelta, carica */
+    private pool: readonly BotSpell[] = DEFAULT_BOT_SPELLS,
+  ) {
     this.home = new THREE.Vector3(spawn[0], world.heightAt(spawn[0], spawn[1]), spawn[1]);
     this.pos = this.home.clone();
   }
@@ -84,6 +131,11 @@ export class BotLink implements DuelLink {
       // risponde al tuo Santuario con il suo: scontro
       this.openDomain();
     }
+  }
+
+  /** Spostato di colpo (Scambio): i piedi vanno a terra sotto `center`. */
+  warp(center: THREE.Vector3): void {
+    this.pos.set(center.x, this.world.heightAt(center.x, center.z), center.z);
   }
 
   /** Rinculo (m/s) e rallentamento (s) subiti. */
@@ -197,10 +249,8 @@ export class BotLink implements DuelLink {
     }
     this.nextCast -= dt;
     if (this.nextCast <= 0 && !this.wardId) {
-      const r = Math.random();
-      const spell = r < 0.5 ? 'fireball' : r < 0.8 ? 'lightning' : 'frost';
-      const charge = spell === 'fireball' ? 0.3 + Math.random() * 0.6 : 0.5;
-      this.windup = { spell, charge, t: 0 };
+      const pick = pickBotSpell(this.pool, Math.random());
+      this.windup = { spell: pick.id, charge: pick.charge[0] + Math.random() * (pick.charge[1] - pick.charge[0]), t: 0 };
       this.nextCast = 1.3 + Math.random() * (2.4 - this.difficulty);
     }
   }

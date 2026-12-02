@@ -17,6 +17,8 @@ import { AURA_ICON, auraTone, isLowMana, lowHealthVignette } from './vitals';
 
 export interface HudState {
   spells: SpellDefinition[];
+  /** grimorio: quanti incantesimi vanno nell'anello interno della ruota touch (0 = automatico) */
+  mainCount?: number;
   selected: string | null;
   /** incantesimo della mano libera (null se la mano libera tiene lo scudo o si gioca col mouse) */
   selectedOff: string | null;
@@ -118,7 +120,9 @@ const FCT_POOL = 24;
 export const FAN_RING = 6;
 
 /** Posto di uno slot nel ventaglio touch: anello (0 interno, 1 esterno), indice nell'anello e quanti ce ne sono. */
-export function fanSlot(i: number, n: number): { ring: number; j: number; m: number } {
+export function fanSlot(i: number, n: number, mainCount = 0): { ring: number; j: number; m: number } {
+  // grimorio: le principali nell'anello interno, le secondarie in quello esterno
+  if (mainCount > 0 && n > mainCount) return i < mainCount ? { ring: 0, j: i, m: mainCount } : { ring: 1, j: i - mainCount, m: n - mainCount };
   if (n <= FAN_RING) return { ring: 0, j: i, m: n };
   const inner = Math.ceil(n / 2);
   return i < inner ? { ring: 0, j: i, m: inner } : { ring: 1, j: i - inner, m: n - inner };
@@ -499,18 +503,19 @@ export class Hud {
   update(s: HudState, dt: number): void {
     if (!this.visible) return;
     // barra incantesimi: ricostruita solo se cambia l'elenco
-    const key = s.spells.map((x) => x.id).join(',');
+    const key = `${s.mainCount ?? 0}|${s.spells.map((x) => x.id).join(',')}`;
     if (key !== this.barKey) {
       this.barKey = key;
       clear(this.bar);
       this.slots.clear();
       this.slotState.clear();
-      this.bar.classList.toggle('rings-2', s.spells.length > FAN_RING);
+      const split = !!s.mainCount && s.spells.length > s.mainCount;
+      this.bar.classList.toggle('rings-2', split || s.spells.length > FAN_RING);
       s.spells.forEach((sp, i) => {
         const slot = h('div', { class: 'slot', title: loc(sp.name) }, iconEl(sp.id, sp.icon), h('span', { class: 'key' }, String(i + 1)), h('span', { class: 'charges' }));
         slot.style.setProperty('--c', sp.color);
         // posto nel ventaglio touch (lo usa solo il CSS dei comandi touch)
-        const f = fanSlot(i, s.spells.length);
+        const f = fanSlot(i, s.spells.length, s.mainCount ?? 0);
         slot.dataset.ring = String(f.ring);
         slot.style.setProperty('--j', String(f.j));
         slot.style.setProperty('--m', String(f.m));

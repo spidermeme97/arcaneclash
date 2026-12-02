@@ -64,7 +64,7 @@ export class ClassSystem {
   install(): void {
     const g = this.game;
     const spells = g.services.get(S.spells);
-    spells.spellFilter = this.filter;
+    // il filtro degli incantesimi ora è del grimorio (le classi sono scelte rapide): qui solo i modificatori
     this.offPower = spells.addPowerModifier((c) => (c.local && this.inSandbox() ? classPower(this.cls.modifiers) : 1));
     this.select(g.settings.get().playerClass);
     g.settings.subscribe((s) => {
@@ -83,8 +83,6 @@ export class ClassSystem {
   dispose(): void {
     this.offPower?.();
     this.offPower = null;
-    const spells = this.game.services.get(S.spells);
-    if (spells.spellFilter === this.filter) spells.spellFilter = null;
   }
 
   /** Cambia classe (id sconosciuto = predefinita). */

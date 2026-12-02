@@ -62,6 +62,9 @@ export class PlayerVitals {
       push: (dv) => {
         if (!this.life.down) player.knockback(dv);
       },
+      teleport: (c) => {
+        if (!this.life.down) player.warpTo(c.clone().setY(c.y - 0.9));
+      },
     });
     this.offCombat = this.game.events.on('combat', (e) => {
       if (e.type === 'death' && e.targetId === s.get(S.spells).casterId) this.fall();

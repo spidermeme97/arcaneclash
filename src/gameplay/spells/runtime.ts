@@ -8,6 +8,7 @@
 // Le REGOLE del lancio (ricariche, cariche, ricarica globale, mana, stordito/silenziato) non stanno qui:
 // le decide il nucleo di combattimento (src/combat, via S.combat) sul combattente `casterId`.
 // Qui restano il ciclo di vita (carica, canale, rilascio), la coda di lancio e la rete.
+import { clearNails } from '../effects/arcana';
 import type { MarkHandle } from '../../systems/vfx/vfx';
 import * as THREE from 'three';
 import type { EffectSpec, SpellDefinition } from '../../sdk';
@@ -139,6 +140,10 @@ export class SpellSystem {
 
   /** modulo D (classi): filtro degli incantesimi disponibili, impostato da fuori; null = tutti */
   spellFilter: ((s: SpellDefinition) => boolean) | null = null;
+  /** grimorio: ordine degli incantesimi nella ruota (più basso = prima); null = per `slot` */
+  spellOrder: ((s: SpellDefinition) => number) | null = null;
+  /** grimorio: quanti incantesimi stanno nell'anello interno della ruota (le principali); 0 = automatico */
+  mainCount = 0;
 
   constructor(
     private game: GameContext,
@@ -152,7 +157,7 @@ export class SpellSystem {
       .list()
       // le combo di elementi non si scelgono: partono da sole
       .filter((s) => s.modes.includes(this.mode) && !s.combo && !s.gestureOnly && (!this.spellFilter || this.spellFilter(s)))
-      .sort((a, b) => a.slot - b.slot);
+      .sort((a, b) => (this.spellOrder ? this.spellOrder(a) - this.spellOrder(b) : 0) || a.slot - b.slot);
   }
 
   /** Incantesimo selezionato della mano principale (compatibilità con modalità e HUD). */
@@ -800,6 +805,7 @@ export class SpellSystem {
     }
     for (const r of this.running) r.effect.dispose?.();
     this.running = [];
+    clearNails();
     this.channels.clear();
     this.channelHand.clear();
     this.wards.clear();

@@ -7,6 +7,7 @@ export default defineSpell({
   icon: 'wind',
   color: '#d8eef7',
   slot: 3,
+  cost: 1,
   cooldown: 1.2,
   school: 'air',
   mana: 8,

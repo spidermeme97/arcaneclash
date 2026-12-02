@@ -26,16 +26,53 @@ const fieldDv = new THREE.Vector3();
  * la Singolarità li risucchia. Un proiettile deviato da un campo altrui "cambia padrone"
  * e può colpire chi l'aveva lanciato.
  */
-interface LiveProjectile {
+export interface LiveProjectile {
   pos: THREE.Vector3;
   vel: THREE.Vector3;
   /** direzione di lancio originale */
   dir0: THREE.Vector3;
   owner: string;
+  /** spento da un campo (Soglia): si dissolve senza effetti all'impatto */
+  fizzle?: boolean;
 }
 const liveProjectiles = new Set<LiveProjectile>();
+/** Proiettili in volo (per le primitive che li toccano da fuori, es. la Soglia). */
+export function forEachLiveProjectile(fn: (p: LiveProjectile) => void): void {
+  for (const p of liveProjectiles) fn(p);
+}
+
+/**
+ * Sterzata verso un bersaglio (Segugio d'Ombra): ruota `vel` verso `to` al massimo di `turn` radianti,
+ * senza cambiare la velocità. Pura: si testa da sola.
+ */
+export function steerToward(vel: THREE.Vector3, from: THREE.Vector3, to: THREE.Vector3, turn: number): void {
+  const speed = vel.length();
+  if (speed < 1e-6 || turn <= 0) return;
+  steerWant.subVectors(to, from);
+  if (steerWant.lengthSq() < 1e-6) return;
+  steerWant.normalize();
+  steerCur.copy(vel).divideScalar(speed);
+  const angle = Math.acos(THREE.MathUtils.clamp(steerCur.dot(steerWant), -1, 1));
+  if (angle < 1e-4) return;
+  if (turn >= angle) {
+    vel.copy(steerWant).multiplyScalar(speed);
+    return;
+  }
+  // rotazione vera (non una media di vettori): l'angolo girato è esattamente `turn`
+  steerAxis.crossVectors(steerCur, steerWant);
+  if (steerAxis.lengthSq() < 1e-10) steerAxis.set(0, 1, 0);
+  steerQ.setFromAxisAngle(steerAxis.normalize(), turn);
+  vel.copy(steerCur).applyQuaternion(steerQ).multiplyScalar(speed);
+}
+const steerAxis = new THREE.Vector3();
+const steerQ = new THREE.Quaternion();
+const steerWant = new THREE.Vector3();
+const steerCur = new THREE.Vector3();
+const homingTarget = new THREE.Vector3();
 /** Quanto i campi di forza spingono i proiettili rispetto ai pezzi (sono leggeri). */
 const PROJECTILE_FIELD_GAIN = 1.6;
+/** ogni quanto un campo con `dps` infligge un colpo (s) */
+const FIELD_TICK = 0.5;
 
 function svc(ctx: EffectContext) {
   const s = ctx.game.services;
@@ -119,10 +156,16 @@ export const projectile = definePrimitive({
     sound: sound.default('whoosh'),
     damage: scalar.default(0),
     knockback: z.number().default(0),
+    /** inseguimento: radianti al secondo di sterzata verso il bersaglio più vicino (0 = dritto) */
+    homing: z.number().min(0).default(0),
+    /** raggio entro cui l'inseguimento cerca un bersaglio */
+    homingRange: z.number().positive().default(40),
+    /** resta a quest'altezza dal terreno (es. un segugio che corre), 0 = libero */
+    hug: z.number().min(0).default(0),
     onImpact: children,
   }),
   spawn(p, ctx) {
-    const { physics, vfx, audio, targets, player } = svc(ctx);
+    const { physics, vfx, audio, targets, player, world } = svc(ctx);
     const pos = ctx.cast.origin.clone();
     const vel = ctx.cast.dir.clone().multiplyScalar(sc(p.speed, ctx));
     const color = themeColor(ctx, p.color);
@@ -150,6 +193,32 @@ export const projectile = definePrimitive({
     return {
       update(dt) {
         if (done) return false;
+        if (live.fizzle) {
+          // fermato da un campo: si spegne senza esplodere
+          vfx.burst('ward-hit', pos);
+          done = true;
+          liveProjectiles.delete(live);
+          return false;
+        }
+        if (p.homing > 0) {
+          let best = p.homingRange * p.homingRange;
+          let found = false;
+          for (const t of targets.list()) {
+            if (t.id === live.owner) continue;
+            const d2 = t.center(tmp).distanceToSquared(pos);
+            if (d2 < best) {
+              best = d2;
+              homingTarget.copy(tmp);
+              found = true;
+            }
+          }
+          if (found) steerToward(vel, pos, homingTarget, p.homing * dt);
+        }
+        if (p.hug > 0) {
+          // corre sul terreno: l'altezza segue il suolo, la velocità resta orizzontale
+          const gy = world.heightAt(pos.x, pos.z) + p.hug;
+          vel.y = (gy - pos.y) * 8;
+        }
         vel.y -= p.gravity * dt;
         next.copy(pos).addScaledVector(vel, dt);
         const step = next.distanceTo(pos);
@@ -346,6 +415,8 @@ export const forceField = definePrimitive({
     burn: z.number().default(0),
     /** devia i proiettili in volo */
     affectsProjectiles: z.boolean().default(true),
+    /** danno al secondo ai bersagli nel campo (a colpi ogni mezzo secondo; nel duello lo decide la vittima) */
+    dps: scalar.default(0),
   }),
   spawn(p, ctx) {
     const { pieces, vfx, audio, targets, player } = svc(ctx);
@@ -362,6 +433,8 @@ export const forceField = definePrimitive({
     const duration = Math.min(sc(p.duration, ctx), ctx.cast.maxDuration);
     let elapsed = 0;
     let emit = 0;
+    let tickT = 0;
+    let tick = 0;
     const prev = center.clone();
     const dv = new THREE.Vector3();
 
@@ -441,6 +514,21 @@ export const forceField = definePrimitive({
             lp.vel.addScaledVector(fieldDv, PROJECTILE_FIELD_GAIN);
             // respinto (ora torna indietro): è "nostro" e può colpire chi l'aveva lanciato
             if (lp.owner !== ctx.cast.casterId && lp.vel.dot(lp.dir0) < 0) lp.owner = ctx.cast.casterId;
+          }
+        }
+        tickT += dt;
+        if (tickT >= FIELD_TICK) {
+          tickT -= FIELD_TICK;
+          tick++;
+          const dmg = sc(p.dps, ctx, elapsed) * FIELD_TICK;
+          if (dmg > 0) {
+            for (const { target } of targets.inRadius(center, r, ctx.cast.casterId)) {
+              if (target.warded()) continue;
+              targets.apply(target, {
+                castId: `${ctx.cast.castId}:f${tick}`, spellId: ctx.cast.spellId, charge: ctx.cast.charge, casterId: ctx.cast.casterId,
+                damage: Math.round(dmg * 10) / 10, knockback: new THREE.Vector3(), slowSeconds: 0, point: center.clone(),
+              });
+            }
           }
         }
         if (p.affectsTargets) {

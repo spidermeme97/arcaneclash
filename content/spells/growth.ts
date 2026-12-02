@@ -7,6 +7,7 @@ export default defineSpell({
   icon: 'growth',
   color: '#8ee07a',
   slot: 7,
+  cost: 1,
   cooldown: 0.6,
   school: 'nature',
   mana: 8,

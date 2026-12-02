@@ -25,3 +25,6 @@ export * from './breath';
 export * from './vows';
 export * from './environment';
 export * from './loadout';
+
+// ── grimorio (aggiungi qui sotto) ──
+export * from './grimoire';

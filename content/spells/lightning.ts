@@ -7,6 +7,7 @@ export default defineSpell({
   icon: 'lightning',
   color: '#9fd4ff',
   slot: 2,
+  cost: 2,
   // due cariche: puoi lanciarne due di fila, poi ognuna torna in 1,6 s
   cooldown: 1.6,
   charges: 2,

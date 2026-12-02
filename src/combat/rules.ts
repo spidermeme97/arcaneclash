@@ -249,3 +249,11 @@ export const ENV_CONDUCT_RADIUS = 4;
 export const ENV_CONDUCT_DAMAGE = 6;
 /** gelo su terreno bruciato: vapore che spegne la bruciatura in questo raggio (× raggio del gelo) */
 export const ENV_STEAM_RADIUS_MULT = 1.2;
+
+// ── grimorio: magie scelte prima della partita ──
+/** magie principali (anello interno della ruota, tasti 1-4) */
+export const GRIMOIRE_MAIN = 4;
+/** magie secondarie (anello esterno, tasti 5-6) */
+export const GRIMOIRE_SIDE = 2;
+/** punti da spendere: ogni magia costa 1-3, così non si prendono solo le più forti */
+export const GRIMOIRE_BUDGET = 10;

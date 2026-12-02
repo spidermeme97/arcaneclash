@@ -7,6 +7,7 @@ export default defineSpell({
   icon: 'frost',
   color: '#a6e1ff',
   slot: 4,
+  cost: 2,
   cooldown: 1,
   school: 'frost',
   mana: 14,

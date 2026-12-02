@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { spellSchema, themeSchema, worldSchema, type EffectSpec } from '../src/sdk';
 import { EffectRegistry } from '../src/gameplay/effects/registry';
 import { ALL_PRIMITIVES } from '../src/gameplay/effects/primitives';
+import { ARCANA_PRIMITIVES } from '../src/gameplay/effects/arcana';
 import { BUILDERS } from '../src/systems/worldgen/builders/structures';
 import { Rng } from '../src/kernel/rng';
 
@@ -10,7 +11,7 @@ const themes = import.meta.glob('../content/themes/*.ts', { eager: true, import:
 const worlds = import.meta.glob('../content/worlds/*.ts', { eager: true, import: 'default' });
 
 const effects = new EffectRegistry();
-for (const p of ALL_PRIMITIVES) effects.register(p as never);
+for (const p of [...ALL_PRIMITIVES, ...ARCANA_PRIMITIVES]) effects.register(p as never);
 
 describe('contenuti', () => {
   it.each(Object.entries(spells))('incantesimo %s valido', (_path, s) => {

@@ -8,6 +8,7 @@ export default defineSpell({
   icon: 'fireball',
   color: '#ff8a3c',
   slot: 1,
+  cost: 2,
   cooldown: 0.6,
   school: 'fire',
   mana: 12,

@@ -998,3 +998,52 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
   :root.touch-on .hud-meters { width: min(170px, 24vw); }
   :root.touch-on.wheel-open .spellbar::before { width: 280px; height: 280px; }
 }
+
+/* ═════════ grimorio: magie scelte prima della partita ═════════ */
+.grimoire-pick { width: 100%; gap: 12px; }
+.gr-head { display: flex; align-items: center; justify-content: center; gap: 14px; width: 100%; }
+.gr-head .pick-title { flex: 1; }
+.gr-points { flex: none; font: 700 12px var(--ui); letter-spacing: 0.06em; padding: 5px 11px; border-radius: 999px; color: #ffe7a8;
+  background: rgba(255, 211, 107, 0.12); border: 1px solid rgba(255, 211, 107, 0.35); }
+.gr-points.full { color: #1a1208; background: var(--gold); }
+.gr-slots { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 22px; }
+.gr-group { display: flex; align-items: center; gap: 8px; }
+.gr-label { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-right: 4px; }
+.gr-slot { all: unset; box-sizing: border-box; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; cursor: pointer; color: var(--c, #fff);
+  background: radial-gradient(circle at 50% 120%, color-mix(in srgb, var(--c, #fff) 26%, transparent), rgba(18, 14, 28, 0.85) 72%);
+  border: 1.5px solid color-mix(in srgb, var(--c, #fff) 55%, transparent); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); }
+.gr-slot.side { width: 44px; height: 44px; border-radius: 12px; }
+.gr-slot.empty { cursor: default; background: rgba(255, 255, 255, 0.03); border: 1.5px dashed rgba(255, 255, 255, 0.18); box-shadow: none; }
+.gr-slot .gr-icon svg { width: 26px; height: 26px; }
+.gr-slot.side .gr-icon svg { width: 22px; height: 22px; }
+.gr-presets { align-items: center; }
+.gr-presets .chip { min-height: 40px; }
+.gr-presets .chip-icon { width: 28px; height: 28px; }
+.gr-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; width: 100%; }
+.gr-spell { all: unset; box-sizing: border-box; position: relative; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center;
+  padding: 8px 10px; border-radius: 12px; cursor: pointer; background: linear-gradient(180deg, rgba(44, 36, 60, 0.6), rgba(16, 13, 26, 0.7));
+  border: 1px solid rgba(255, 255, 255, 0.08); transition: border-color 0.15s, transform 0.1s, opacity 0.15s; }
+.gr-spell:active { transform: scale(0.97); }
+.gr-spell .gr-icon { grid-row: span 2; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; color: var(--c);
+  background: radial-gradient(circle at 50% 120%, color-mix(in srgb, var(--c) 30%, transparent), rgba(255, 255, 255, 0.03) 70%); }
+.gr-spell .gr-icon svg { width: 22px; height: 22px; }
+.gr-name { font-size: 13px; font-weight: 600; color: #f4ead6; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gr-cost { display: flex; gap: 4px; }
+.gr-cost i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, 0.16); }
+.gr-cost i.on { background: var(--gold); box-shadow: 0 0 6px rgba(255, 211, 107, 0.6); }
+.gr-spell.on { border-color: var(--c); box-shadow: 0 0 0 1px var(--c) inset, 0 0 16px color-mix(in srgb, var(--c) 35%, transparent); }
+.gr-spell.dim { opacity: 0.6; }
+.gr-spell.off-mode { opacity: 0.55; }
+.gr-spell.focus:not(.on) { border-color: rgba(255, 255, 255, 0.3); }
+.gr-meta { display: flex; align-items: center; gap: 8px; }
+.gr-tag { font-size: 10px; letter-spacing: 0.04em; color: var(--muted); white-space: nowrap; }
+.gr-spell { text-align: left; }
+.gr-toggle { align-self: center; min-width: 160px; margin-bottom: 10px; }
+.gr-desc { margin-top: 2px; min-height: 2.6em; font-size: 13px; }
+.gr-desc.warn { color: #ffb38a; }
+@media (max-width: 520px) {
+  .gr-list { grid-template-columns: 1fr 1fr; }
+  .gr-slot { width: 46px; height: 46px; }
+  .gr-slot.side { width: 40px; height: 40px; }
+  .gr-name { font-size: 12px; }
+}

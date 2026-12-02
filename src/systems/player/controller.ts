@@ -222,6 +222,19 @@ export class PlayerController {
     this.fellOut = false;
   }
 
+  /** Sposta il mago in un punto (piedi a `feet`) tenendo lo sguardo: Scambio e simili. */
+  warpTo(feet: THREE.Vector3): void {
+    if (!this.character) return;
+    const y = feet.y + HALF + RADIUS + 0.1;
+    this.character.body.setTranslation({ x: feet.x, y, z: feet.z }, true);
+    this.curr.set(feet.x, y, feet.z);
+    this.prev.copy(this.curr);
+    this.vy = 0;
+    this.vel.set(0, 0);
+    this.knock.set(0, 0, 0);
+    this.fellOut = false;
+  }
+
   toggleView(): void {
     this.view = this.view === 'first' ? 'third' : 'first';
     this.viewModel.visible = this.spawned && this.view === 'first';

@@ -24,6 +24,12 @@ Altri comandi:
 | `npm run check` | typecheck + test + verifica dei confini tra moduli (da usare in CI) |
 | `npm run fetch-model` | scarica il modello delle mani in `public/models/` per non dipendere dal CDN di Google |
 
+## Grimorio e magie
+
+Prima di una partita (sandbox o duello) si sceglie il **grimorio**: 4 magie principali (anello interno della ruota, tasti 1-4) e 2 secondarie (anello esterno, tasti 5-6), con **10 punti** da spendere (ogni magia costa da 1 a 3, campo `cost` in `content/spells`). Le vecchie classi sono diventate scelte rapide. Le regole pure sono in `src/combat/grimoire.ts`, il collegamento in `src/gameplay/grimoire/`, la schermata in `src/systems/ui/grimoirePicker.ts`.
+
+Magie del grimorio esteso (un file ciascuna in `content/spells/`): Sfera Cremisi, Soglia, Taglio Sottile, Ventaglio di Lame, Parola Vincolante, Scambio, Segugio d'Ombra, Chiodo Risonante. Le primitive nuove (`stillField`, `recoil`, `swap`, `nail`, `nailPlant`) sono in `src/gameplay/effects/arcana.ts`; il proiettile ha `homing`/`hug`, il campo di forza ha `dps`.
+
 ## Online (Render)
 
 Il file `render.yaml` descrive un unico servizio web gratuito su [Render](https://render.com): installa, scarica il modello delle mani, compila il gioco e avvia `server/server.mjs`, che serve il gioco e il duello online su `/ws` dallo stesso indirizzo. A ogni push su `main` Render ridistribuisce da solo.

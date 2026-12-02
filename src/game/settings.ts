@@ -55,6 +55,8 @@ export const settingsSchema = z.object({
   /** classe scelta per la sandbox (id di content/classes) */
   playerClass: z.string(),
   playerVow: z.string().default('none'),
+  /** grimorio: magie principali e secondarie portate in partita (id di content/spells) */
+  grimoire: z.object({ main: z.array(z.string()).max(8), side: z.array(z.string()).max(8) }).default({ main: [], side: [] }),
   showStats: z.boolean(),
   playerName: z.string().max(16),
   /** ultimo luogo scelto per la sandbox */
@@ -91,6 +93,7 @@ export const defaultSettings: Settings = {
   // ── modulo D: segni e classi (aggiungi qui sotto) ──
   playerClass: 'free',
   playerVow: 'none',
+  grimoire: { main: ['fireball', 'lightning', 'frost', 'cleave'], side: ['wind', 'swap'] },
   showStats: false,
   playerName: 'Mago',
   sandboxWorld: 'meadow',

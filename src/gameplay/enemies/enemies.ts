@@ -314,6 +314,10 @@ export class EnemySystem {
         e.kick.z += dv.z * PUSH_GAIN;
         e.pushed += dv.length();
       },
+      teleport: (c) => {
+        if (e.dead) return;
+        e.pos.set(c.x, this.game.services.get(S.world).heightAt(c.x, c.z), c.z);
+      },
     });
   }
 

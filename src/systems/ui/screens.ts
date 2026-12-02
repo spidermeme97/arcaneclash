@@ -8,6 +8,8 @@ import { h, clear } from './dom';
 import { iconEl } from './icons';
 import { loc, t, type I18nKey } from './i18n';
 import { classPicker, type ClassChoice } from './classPicker';
+import { grimoirePicker, type GrimoireChoice, type GrimoirePresetChoice } from './grimoirePicker';
+import { GRIMOIRE_LIMITS, type Grimoire } from '../../combat';
 import { enemyChoice } from './enemyChoice';
 
 /** Un luogo della sandbox, per la schermata di scelta. */
@@ -42,6 +44,8 @@ export class Screens {
   /** modulo D: classi da mostrare nella scelta dei luoghi della sandbox (le imposta l'App) */
   classChoices: (() => ClassChoice[]) | null = null;
   vowChoices: (() => ClassChoice[]) | null = null;
+  /** grimorio: magie sceglibili, scelte rapide e grimorio attuale (le imposta l'App) */
+  grimoire: { pool: () => GrimoireChoice[]; presets: () => GrimoirePresetChoice[]; current: () => Grimoire } | null = null;
 
   constructor(parent: HTMLElement, private actions: UiActions, private settings: () => Readonly<Settings>, private themes: () => ThemeDefinition[]) {
     this.root = h('div', { class: 'screens' });
@@ -114,7 +118,7 @@ export class Screens {
       h('p', { class: 'panel-sub' }, t('sandbox.sub')),
       // ── preparazione: classe, patto e nemici (prima del luogo: cliccare un luogo fa partire la sandbox) ──
       h('div', { class: 'loadout' },
-        classPicker(this.classChoices?.() ?? [], this.settings().playerClass, (id) => { this.actions.updateSettings({ playerClass: id }); this.sandboxMenu(back); }),
+        this.grimoireBox('sandbox'),
         classPicker(this.vowChoices?.() ?? [], this.settings().playerVow, (id) => { this.actions.updateSettings({ playerVow: id }); this.sandboxMenu(back); }, 'vow.pick'),
         // modulo A: maghi nemici (nessuno / facile / intermedio / difficile)
         enemyChoice(this.settings().sandboxEnemies, (v) => this.actions.updateSettings({ sandboxEnemies: v })),
@@ -146,6 +150,7 @@ export class Screens {
     this.mount(
       'duel',
       h('h2', {}, t('menu.duel')),
+      this.grimoireBox('duel'),
       h('div', { class: 'stack' },
         this.btn(t('duel.create'), () => this.actions.startDuel('create')),
         h('div', { class: 'row' }, input, this.btn(t('duel.join'), () => this.actions.startDuel('join', input.value.trim().toUpperCase()))),
@@ -155,6 +160,20 @@ export class Screens {
       this.btn(t('menu.back'), () => this.menu(), 'ghost'),
     );
     if (prefillCode) input.focus();
+  }
+
+  /** Scelta del grimorio (magie della partita); salva a ogni tocco. */
+  private grimoireBox(mode: 'sandbox' | 'duel'): HTMLElement {
+    const gr = this.grimoire;
+    if (!gr) return h('div');
+    return grimoirePicker({
+      pool: gr.pool(),
+      presets: gr.presets(),
+      value: gr.current(),
+      limits: GRIMOIRE_LIMITS,
+      mode,
+      onChange: (g) => this.actions.updateSettings({ grimoire: g }),
+    });
   }
 
   info(text: string, extra?: Node, back?: () => void): void {

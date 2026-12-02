@@ -38,6 +38,8 @@ export interface Target {
   onHit(hit: Hit): void;
   /** spinta continua (campi di forza), solo sui bersagli autorevoli */
   push?(dv: THREE.Vector3): void;
+  /** spostamento istantaneo del centro in `center` (Scambio), solo sui bersagli autorevoli */
+  teleport?(center: THREE.Vector3): void;
 }
 
 const tmp = new THREE.Vector3();

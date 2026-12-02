@@ -20,7 +20,7 @@ import { RemoteAvatar } from './remoteAvatar';
 import { coneBlocks, DEFAULT_SHIELD } from '../../shield';
 import { ShieldModel } from '../../../systems/player/shieldModel';
 import { hitstop } from '../../hitstop';
-import { BotLink } from './bot';
+import { BotLink, DEFAULT_BOT_SPELLS, botSpellsFrom, type BotSpell } from './bot';
 import { t } from '../../../systems/ui/i18n';
 import { log } from '../../../kernel/log';
 import { DUEL_RULES, DEFAULT_RULES } from '../../../combat/rules';
@@ -120,6 +120,7 @@ export class DuelMode implements GameMode {
         },
         arena.duelSpawns![1],
         0.55,
+        this.botGrimoire(),
       );
       this.oppName = t('duel.rival');
       this.wire();
@@ -140,6 +141,20 @@ export class DuelMode implements GameMode {
       else if (p.kind === 'join') void ws.join(p.code ?? '');
       else void ws.quick();
     }
+  }
+
+  /** Il bot porta il grimorio di una scelta rapida a caso (solo le magie che sa usare). */
+  private botGrimoire(): BotSpell[] {
+    const content = this.game.content.spells;
+    const presets = this.game.services.get(S.grimoire).presets();
+    const g = presets.length ? presets[Math.floor(Math.random() * presets.length)]!.grimoire : null;
+    const ids = g ? [...g.main, ...g.side] : [];
+    const info = ids
+      .map((id) => content.get(id))
+      .filter((d): d is NonNullable<typeof d> => !!d && d.modes.includes('duel'))
+      .map((d) => ({ id: d.id, castMode: d.cast.mode, aim: d.aim.kind, effectTypes: d.effects.map((e) => e.type) }));
+    const pool = botSpellsFrom(info);
+    return pool.length >= 2 ? pool : [...DEFAULT_BOT_SPELLS];
   }
 
   private reset(): void {
@@ -271,6 +286,7 @@ export class DuelMode implements GameMode {
         onShieldHit: (hit, splash) => this.localShieldHit(hit, splash),
         onHit: (hit) => this.localHit(hit),
         push: (dv) => player.knockback(dv),
+        teleport: (c) => player.warpTo(c.clone().setY(c.y - 0.9)),
       }),
       targets.add({
         id: otherId,
@@ -280,6 +296,7 @@ export class DuelMode implements GameMode {
         halfHeight: 0.9,
         center: (out) => this.remote!.center(out),
         push: (dv) => this.botLink?.knock(dv, 0),
+        teleport: (c) => this.botLink?.warp(c),
         warded: () => spells.isWarded(otherId) || !!this.remote?.warded,
         shieldBlocks: (v) =>
           this.remoteShieldUp && coneBlocks(this.remoteShieldDir, v, this.remoteShieldWide ? DEFAULT_SHIELD.wideConeCos : DEFAULT_SHIELD.coneCos),

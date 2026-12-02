@@ -123,6 +123,7 @@ export const S = {
   breath: serviceKey<BreathSystem>('breath'),
   vows: serviceKey<VowSystem>('vows'),
   classes: serviceKey<ClassSystem>('classes'),
+  grimoire: serviceKey<GrimoireSystem>('grimoire'),
 } as const;
 // ── modulo D: segni e classi (tipi) ──
 import type { PlayerClassDefinition } from '../sdk';
@@ -130,3 +131,4 @@ import type { ChantSystem } from '../gameplay/chant/chant';
 import type { BreathSystem } from '../gameplay/breath/breath';
 import type { VowSystem } from '../gameplay/vows/vows';
 import type { ClassSystem } from '../gameplay/classes/classes';
+import type { GrimoireSystem } from '../gameplay/grimoire/grimoire';

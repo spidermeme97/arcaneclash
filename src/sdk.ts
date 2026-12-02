@@ -83,6 +83,8 @@ export const spellSchema = z.object({
   mana: z.number().min(0).max(100).default(0),
   /** usi immagazzinati: con 2 cariche si lancia due volte di fila, poi si ricaricano una alla volta (`cooldown` ciascuna) */
   charges: z.number().int().min(1).max(5).default(1),
+  /** punti del grimorio (1 = leggera, 3 = molto forte): il grimorio ne ha un budget (src/combat/rules.ts) */
+  cost: z.number().int().min(1).max(3).default(2),
   /** fuori dalla ricarica globale (Scudo, combo) */
   offGcd: z.boolean().default(false),
   /** aure applicate a ogni bersaglio colpito da questo incantesimo (bruciatura, rallentamento…) */

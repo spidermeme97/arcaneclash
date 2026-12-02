@@ -56,6 +56,7 @@ import { DebugPanel } from '../systems/ui/debug';
 import { setLanguage, t, loc, type I18nKey } from '../systems/ui/i18n';
 import { EffectRegistry } from '../gameplay/effects/registry';
 import { ALL_PRIMITIVES } from '../gameplay/effects/primitives';
+import { ARCANA_PRIMITIVES } from '../gameplay/effects/arcana';
 import { SpellSystem } from '../gameplay/spells/runtime';
 import { TargetRegistry } from '../gameplay/targets';
 import { RIPOSTE_WINDOW_S, ShieldSystem } from '../gameplay/shield';
@@ -239,7 +240,7 @@ export class App implements UiActions {
         id: 'content',
         dependsOn: ['world'],
         setup: (ctx) => {
-          for (const p of ALL_PRIMITIVES) app.effects.register(p as never);
+          for (const p of [...ALL_PRIMITIVES, ...ARCANA_PRIMITIVES]) app.effects.register(p as never);
           // i mondi devono usare builder esistenti
           ctx.content.worlds.extraCheck = (w) => {
             const world = ctx.services.get(S.world);
@@ -337,6 +338,13 @@ export class App implements UiActions {
           app.screens.vowChoices = () => vowChoices(ctx.content.vows.list());
           ctx.services.register(S.classes, new ClassSystem(ctx));
           app.screens.classChoices = () => classChoices(ctx.content.classes.list());
+          // grimorio: magie scelte prima della partita (sandbox e duello)
+          const grimoire = ctx.services.register(S.grimoire, new GrimoireSystem(ctx));
+          app.screens.grimoire = {
+            pool: () => grimoireChoices(ctx.content.spells.list()),
+            presets: () => grimoire.presets(),
+            current: () => grimoire.resolve(ctx.settings.get().grimoire),
+          };
           const modes = ctx.services.register(S.modes, new ModeManager((id) => ctx.events.emit('mode.changed', { mode: id })));
           modes.register(new MenuMode(ctx));
           modes.register(new SandboxMode(ctx));
@@ -487,6 +495,7 @@ export class App implements UiActions {
     const classes = s.get(S.classes);
     chant.install();
     classes.install();
+    s.get(S.grimoire).install();
     loop.add({ id: 'chant', phase: 'gameplay', order: chant.order, update: (c) => chant.update(c) });
     const breath = s.get(S.breath);
     breath.install();
@@ -702,6 +711,7 @@ export class App implements UiActions {
     hud.update(
       {
         spells: spells.available(),
+        mainCount: spells.mainCount,
         selected: spells.current('main')?.id ?? null,
         selectedOff: offSpells ? (spells.current('off')?.id ?? null) : null,
         cooldown: (id) => spells.cooldownFraction(id),
@@ -1072,3 +1082,5 @@ import { BreathSystem } from '../gameplay/breath/breath';
 import { VowSystem, vowChoices } from '../gameplay/vows/vows';
 import { ClassSystem } from '../gameplay/classes/classes';
 import { classChoices } from '../systems/ui/classPicker';
+import { GrimoireSystem } from '../gameplay/grimoire/grimoire';
+import { grimoireChoices } from '../systems/ui/grimoirePicker';

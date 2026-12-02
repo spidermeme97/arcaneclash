@@ -7,6 +7,7 @@ export default defineSpell({
   icon: 'time',
   color: '#ffe08a',
   slot: 8,
+  cost: 1,
   cooldown: 0.5,
   school: 'time',
   cast: { mode: 'channel', maxDuration: 8, manaPerSecond: 6 },

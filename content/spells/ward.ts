@@ -7,6 +7,7 @@ export default defineSpell({
   icon: 'ward',
   color: '#c9a8ff',
   slot: 9,
+  cost: 2,
   // la ricarica parte a fine canale; ora blocca anche i danni ad area
   cooldown: 6,
   school: 'arcane',
@@ -15,6 +16,6 @@ export default defineSpell({
   offGcd: true,
   cast: { mode: 'channel', maxDuration: 2.5 },
   aim: { kind: 'self' },
-  modes: ['duel'],
+  modes: ['sandbox', 'duel'],
   effects: [{ type: 'ward', radius: 1.35, duration: 2.5 }],
 });
