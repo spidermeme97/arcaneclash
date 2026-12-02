@@ -239,11 +239,14 @@ export class MediaPipeHandSource implements HandSource {
       baseOptions: { modelAssetPath, delegate },
       runningMode: 'VIDEO',
       numHands: this.numHands,
-      // una mano nuova deve essere abbastanza convincente; i falsi positivi (felpa, sfondo) li scarta
-      // comunque HandInput. Una mano già seguita si tiene anche quando la luce cala.
+      // Una mano NUOVA deve essere convincente (sfondi disordinati: poster, felpe, mobili). Una mano GIÀ
+      // seguita invece si tiene anche quando è mossa o vista male: con soglie di presenza e tracciamento più
+      // basse MediaPipe continua a seguirla dal frame prima invece di perderla e ricercarla da zero sull'immagine
+      // intera (più lento e meno affidabile proprio mentre si apre il pugno). I falsi positivi li scarta
+      // comunque HandInput (dimensione e punteggio, vedi isGhost).
       minHandDetectionConfidence: 0.55,
-      minHandPresenceConfidence: 0.5,
-      minTrackingConfidence: 0.5,
+      minHandPresenceConfidence: 0.4,
+      minTrackingConfidence: 0.4,
     });
   }
 

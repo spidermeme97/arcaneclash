@@ -3,6 +3,7 @@
 import type { HandObservation } from '../../adapters/handtracking/source';
 import { ArrayFilter, type OneEuroParams } from './oneEuro';
 import { computeFeatures, type Calibration, type HandFeatures } from './features';
+import { GripMemory } from './gripMemory';
 import { PoseTracker, SequenceRunner, type PoseDefinition, type SequenceContext, type SequenceDefinition } from './recognizers';
 
 const IMG_FILTER: OneEuroParams = { minCutoff: 1.2, beta: 8, dCutoff: 1 };
@@ -57,6 +58,8 @@ export class HandChannel {
   private imgFilter = new ArrayFilter(63, IMG_FILTER);
   private worldFilter = new ArrayFilter(63, WORLD_FILTER);
   private runners = new Map<string, SequenceRunner>();
+  /** quanto la mano si è riaperta rispetto alla presa recente (resta valida anche se la mano sparisce un attimo) */
+  private grip = new GripMemory();
   private lastFrameT = 0;
   // storico della mira (anello) per prendere la mira di ~100 ms prima del rilascio
   private histX = new Float32Array(AIM_HISTORY);
@@ -139,6 +142,7 @@ export class HandChannel {
     this.worldFilter.reset();
     this.poses.reset(now);
     this.runners.clear();
+    this.grip.reset();
     this.features = null;
     this.filteredWorld = null;
     this.obs = null;
@@ -184,6 +188,7 @@ export class HandChannel {
       cursorPoint: opts.cursorPoint,
       extendedThreshold,
     });
+    this.grip.apply(this.features, dt);
     this.trackDepth(this.features, dt);
     this.trackVelocity(this.features, dt, opts.calibration.handSize);
     this.lastPalm.x = this.features.palm.x;

@@ -14,7 +14,7 @@ import type { HandBindings } from '../../sdk';
 import type { HandFrame, HandObservation, HandSource, Handedness } from '../../adapters/handtracking/source';
 import type { InputDevice } from '../input/input';
 import type { HandSlot, InputFrame } from '../input/intents';
-import { DEFAULT_CALIBRATION, safeBox, type Calibration, type HandFeatures } from './features';
+import { DEFAULT_CALIBRATION, safeBox, sanitizeCalibration, type Calibration, type HandFeatures } from './features';
 import { DEFAULT_POSE_PARAMS, type PoseDefinition, type PoseParams, type PoseTracker, type SequenceDefinition } from './recognizers';
 import { HandChannel, type ChannelFeatureOptions } from './handChannel';
 import { TwoHandRecognizer, clapStrength } from './twoHands';
@@ -68,6 +68,9 @@ export interface HandView {
   engaged: boolean;
 }
 
+/** limiti delle soglie del pizzico personalizzate dalla calibrazione */
+const PINCH_CLOSE_MAX = 0.4;
+const PINCH_OPEN_MAX = 0.5;
 /** Quante volte di fila etichette e posizione devono essere in disaccordo prima di invertire le etichette. */
 const FLIP_EVIDENCE = 24;
 /** per quanto (ms) una mano sola che ricompare resta nel canale in cui era */
@@ -169,7 +172,9 @@ export class HandInput implements InputDevice {
    * Calibrazione fatta con la mano principale. La mano libera usa la stessa scatola specchiata
    * orizzontalmente (la zona comoda della sinistra è a sinistra). Applica anche il pizzico personale.
    */
-  set calibration(c: Calibration) {
+  set calibration(raw: Calibration) {
+    // anche i profili salvati prima delle regole attuali: una calibrazione storta non deve bloccare i gesti
+    const c = sanitizeCalibration(raw);
     this._calibration = c;
     // per mirare si usa la scatola "sicura": agli angoli la mano resta tutta nell'inquadratura
     const s = safeBox(c);
@@ -179,11 +184,14 @@ export class HandInput implements InputDevice {
     this.applyPinchCalibration(c.pinchClose);
   }
 
-  /** Soglia del pizzico dalla calibrazione: mai più severa del default, al massimo 0,5. */
+  /**
+   * Soglia del pizzico dalla calibrazione: mai più severa del default e mai troppo larga. Una soglia "aperta"
+   * troppo alta bloccherebbe tutto: la mano aperta non aggancia e il pizzico non si rilascia più.
+   */
   private applyPinchCalibration(measured: number): void {
-    const close = Math.min(0.5, Math.max(DEFAULT_POSE_PARAMS.pinchClose, measured + 0.1));
+    const close = Math.min(PINCH_CLOSE_MAX, Math.max(DEFAULT_POSE_PARAMS.pinchClose, measured + 0.1));
     this.poseParams.pinchClose = close;
-    this.poseParams.pinchOpen = close + 0.13;
+    this.poseParams.pinchOpen = Math.min(PINCH_OPEN_MAX, close + 0.13);
   }
 
   /** Etichette destra/sinistra del tracker invertite (imparato con due mani, ricordato nel profilo della webcam). */

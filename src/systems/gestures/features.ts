@@ -18,6 +18,39 @@ export const DEFAULT_CALIBRATION: Calibration = {
   pinchClose: 0.12,
 };
 
+/** pizzico misurato plausibile: fuori da qui la misura si riporta al limite più vicino */
+const PINCH_PLAUSIBLE: readonly [number, number] = [0.02, 0.3];
+/** dimensione della mano plausibile (frazione dell'immagine) */
+const HAND_SIZE_PLAUSIBLE: readonly [number, number] = [0.05, 0.4];
+
+/**
+ * Riporta una calibrazione a valori sensati: scatola abbastanza grande, dimensione della mano e pizzico
+ * plausibili. Serve anche per i profili salvati prima di queste regole (calibrazioni storte già in memoria).
+ */
+export function sanitizeCalibration(c: Calibration): Calibration {
+  const out: Calibration = { ...c, boxMin: [c.boxMin[0], c.boxMin[1]], boxMax: [c.boxMax[0], c.boxMax[1]] };
+  for (const a of [0, 1] as const) {
+    let lo = Math.max(0, Math.min(out.boxMin[a], out.boxMax[a]));
+    let hi = Math.min(1, Math.max(out.boxMin[a], out.boxMax[a]));
+    if (!Number.isFinite(lo) || !Number.isFinite(hi)) {
+      lo = DEFAULT_CALIBRATION.boxMin[a];
+      hi = DEFAULT_CALIBRATION.boxMax[a];
+    }
+    if (hi - lo < 0.2) {
+      const mid = (hi + lo) / 2;
+      lo = mid - 0.15;
+      hi = mid + 0.15;
+    }
+    out.boxMin[a] = lo;
+    out.boxMax[a] = hi;
+  }
+  const hs = out.handSize;
+  if (!(hs >= HAND_SIZE_PLAUSIBLE[0] && hs <= HAND_SIZE_PLAUSIBLE[1])) out.handSize = DEFAULT_CALIBRATION.handSize;
+  const pc = out.pinchClose;
+  out.pinchClose = Number.isFinite(pc) ? Math.min(PINCH_PLAUSIBLE[1], Math.max(PINCH_PLAUSIBLE[0], pc)) : DEFAULT_CALIBRATION.pinchClose;
+  return out;
+}
+
 /** margine minimo (frazione dell'immagine) tra la mano e il bordo dell'inquadratura */
 const EDGE_MARGIN = 0.06;
 /** di quanto (frazione della larghezza/altezza) si restringe la scatola per lato */
@@ -88,6 +121,13 @@ export interface HandFeatures {
    * La calcola HandChannel; computeFeatures mette 0.
    */
   vel: { x: number; y: number };
+  /**
+   * di quanto la distanza pollice–indice è risalita sopra il minimo recente (stessa unità di pinchRatio).
+   * La calcola HandChannel (vedi gripMemory.ts); computeFeatures mette 0.
+   */
+  pinchRise: number;
+  /** di quanto l'apertura media delle dita lunghe è risalita sopra il minimo recente. La calcola HandChannel. */
+  openRise: number;
 }
 
 export interface FeatureOptions {
@@ -173,6 +213,8 @@ export function computeFeatures(
     depthRate: 0,
     palmUp,
     vel: { x: 0, y: 0 },
+    pinchRise: 0,
+    openRise: 0,
   };
 }
 

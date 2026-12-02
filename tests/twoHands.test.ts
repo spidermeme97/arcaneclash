@@ -256,9 +256,13 @@ describe('mira mentre si lancia', () => {
 describe('comfort', () => {
   it('il pizzico calibrato allarga la soglia (mai più severa del default)', async () => {
     const r = await rig('shield');
+    r.hands.calibration = { ...DEFAULT_CALIBRATION, pinchClose: 0.25 };
+    expect(r.hands.poseParams.pinchClose).toBeCloseTo(0.35);
+    expect(r.hands.poseParams.pinchOpen).toBeCloseTo(0.48);
+    // una calibrazione storta (pizzico misurato male) non alza troppo le soglie: la mano aperta deve agganciare
     r.hands.calibration = { ...DEFAULT_CALIBRATION, pinchClose: 0.38 };
-    expect(r.hands.poseParams.pinchClose).toBeCloseTo(0.48);
-    expect(r.hands.poseParams.pinchOpen).toBeCloseTo(0.61);
+    expect(r.hands.poseParams.pinchClose).toBeCloseTo(0.4);
+    expect(r.hands.poseParams.pinchOpen).toBeCloseTo(0.5);
     r.hands.calibration = { ...DEFAULT_CALIBRATION, pinchClose: 0.05 };
     expect(r.hands.poseParams.pinchClose).toBeCloseTo(0.32);
   });
