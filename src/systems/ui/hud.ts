@@ -7,6 +7,7 @@ import { loc, t, type I18nKey } from './i18n';
 import { RadialWheel } from './radial';
 import { HudMeters } from './meters';
 import { ToastQueue, planToast } from './toastPlan';
+import type { MarkerPlace } from './offscreen';
 
 interface ToastItem { el: HTMLDivElement; textEl: HTMLDivElement; count: HTMLSpanElement; timer: number; full: string | null; open: boolean }
 import { HAND_BONES } from '../gestures/landmarks';
@@ -184,6 +185,12 @@ export class Hud {
     this.endKey,
   );
   private endOnRematch: (() => void) | null = null;
+  /** codice della stanza: resta in vista per tutta la partita, un tocco copia il link */
+  private roomChip = h('button', { class: 'room-chip hidden', type: 'button' });
+  private roomLink = '';
+  /** segno sopra il nemico / freccia sul bordo quando è fuori schermo */
+  private enemyMark = h('div', { class: 'enemy-mark hidden' }, h('div', { class: 'enemy-arrow' }));
+  private enemyKey = '';
 
   constructor(parent: HTMLElement) {
     this.menuBtn.innerHTML =
@@ -216,7 +223,12 @@ export class Hud {
       this.menuBtn,
       this.meters.el,
       this.endPanel,
+      this.enemyMark,
     );
+    this.roomChip.addEventListener('click', () => {
+      if (!this.roomLink) return;
+      void navigator.clipboard?.writeText(this.roomLink).then(() => this.toast(t('toast.copied'))).catch(() => {});
+    });
     this.endRematch.addEventListener('click', () => {
       if (!this.endOnRematch || this.endRematch.disabled) return;
       this.endOnRematch();
@@ -289,6 +301,36 @@ export class Hud {
     this.endRematch.disabled = !!end.waiting;
     this.endQuit.textContent = t('pause.menu');
     this.endKey.textContent = t('duel.rematchKey');
+  }
+
+  /** codice della stanza in vista (null = nessuna stanza); waiting = in attesa: più grande */
+  setRoom(code: string | null, link = '', waiting = false): void {
+    this.roomLink = link;
+    this.roomChip.classList.toggle('hidden', !code);
+    this.roomChip.classList.toggle('waiting', waiting);
+    if (!code) return;
+    this.roomChip.textContent = t('duel.roomCode', { code });
+    this.roomChip.title = link ? t('duel.roomCopy') : '';
+  }
+
+  /** indicatore del nemico (null = nascosto). Scrive nel DOM solo se cambia. */
+  setEnemyMarker(m: MarkerPlace | null): void {
+    if (!m) {
+      if (this.enemyKey !== '') {
+        this.enemyKey = '';
+        this.enemyMark.classList.add('hidden');
+      }
+      return;
+    }
+    const x = Math.round(m.x);
+    const y = Math.round(m.y);
+    const a = m.onScreen ? 90 : Math.round((m.angle * 180) / Math.PI);
+    const key = `${x}|${y}|${a}|${m.onScreen ? 1 : 0}`;
+    if (key === this.enemyKey) return;
+    this.enemyKey = key;
+    this.enemyMark.classList.remove('hidden');
+    this.enemyMark.classList.toggle('off', !m.onScreen);
+    this.enemyMark.style.transform = `translate(${x}px, ${y}px) rotate(${a}deg)`;
   }
 
   message(text: string, ms = 1500): void {
@@ -423,7 +465,7 @@ export class Hud {
     auras: [AuraStrip, AuraStrip];
     cast: HTMLDivElement;
     castFill: HTMLDivElement;
-    round: HTMLDivElement;
+    round: HTMLSpanElement;
   } | null = null;
   /** ultimo valore scritto per ogni campo del pannello (niente scritture DOM se non cambia) */
   private duelLast = new Map<string, string>();
@@ -456,8 +498,9 @@ export class Hud {
         return { name, pips, trail, fill, mana, auras, block };
       };
       const l = make('left');
-      const round = h('div', { class: 'round' });
-      this.duel.appendChild(round);
+      const round = h('span', { class: 'round-text' });
+      // il codice della stanza sta sotto il numero del round, sempre visibile
+      this.duel.appendChild(h('div', { class: 'round' }, round, this.roomChip));
       const r = make('right');
       // barra di carica dell'avversario: vedi quando sta per lanciare (e puoi alzare lo scudo)
       const castFill = h('div', { class: 'cast-fill' });

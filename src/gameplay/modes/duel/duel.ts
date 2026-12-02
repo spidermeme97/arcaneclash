@@ -26,6 +26,7 @@ import { log } from '../../../kernel/log';
 import { DUEL_RULES, DEFAULT_RULES } from '../../../combat/rules';
 import type { CombatEvent } from '../../../combat/types';
 import type { AuraView, DuelHud } from '../../../systems/ui/hud';
+import { placeMarker, type MarkerPlace } from '../../../systems/ui/offscreen';
 
 export interface DuelParams {
   kind: 'create' | 'join' | 'quick' | 'bot';
@@ -73,6 +74,12 @@ export class DuelMode implements GameMode {
   private oppMana: number | null = null;
   private oppAuras: AuraView[] = [];
   private hitSeq = 0;
+  private kind: DuelParams['kind'] = 'bot';
+  /** codice e link della stanza (vuoti col bot e nella partita rapida) */
+  private roomCode = '';
+  private roomUrl = '';
+  private markerTmp = new THREE.Vector3();
+  private marker: MarkerPlace = { x: 0, y: 0, onScreen: false, angle: 0 };
 
   constructor(private game: GameContext, private materials: MaterialLibrary, private ui: DuelUi) {}
 
@@ -91,6 +98,7 @@ export class DuelMode implements GameMode {
 
   async enter(params?: unknown): Promise<void> {
     const p = (params ?? { kind: 'bot' }) as DuelParams;
+    this.kind = p.kind;
     const s = this.game.services;
     const world = s.get(S.world);
     const arena = this.game.content.worlds.require('arena');
@@ -175,8 +183,13 @@ export class DuelMode implements GameMode {
       onRoom: (code, index) => {
         link.index = index;
         this.setupArena();
+        const url = `${location.origin}${location.pathname}?duel=${code}`;
+        if (!link.isBot && (this.kind === 'create' || this.kind === 'join')) {
+          this.roomCode = code;
+          this.roomUrl = url;
+          this.game.services.get(S.hud).setRoom(code, url, !this.peerPresent);
+        }
         if (!link.isBot && index === 0) {
-          const url = `${location.origin}${location.pathname}?duel=${code}`;
           this.ui.waiting(t('duel.waiting', { code }), url);
           void navigator.clipboard?.writeText(url).then(() => this.game.events.emit('toast', { text: t('toast.copied') })).catch(() => {});
         }
@@ -185,6 +198,7 @@ export class DuelMode implements GameMode {
       onPeerJoined: () => {
         this.peerPresent = true;
         this.ui.ready();
+        if (this.roomCode) this.game.services.get(S.hud).setRoom(this.roomCode, this.roomUrl, false);
         link.send({ k: 'hello', name: this.game.settings.get().playerName, version: PROTOCOL_VERSION });
         if (this.isHost) this.startCountdown(true);
       },
@@ -643,6 +657,7 @@ export class DuelMode implements GameMode {
     }
 
     if (player.fellOut) this.respawnLocal();
+    this.updateEnemyMarker();
     // mana, aure e carica dell'avversario cambiano di continuo: il HUD si aggiorna ogni frame (scrive solo se cambia)
     this.refreshHud();
 
@@ -706,6 +721,28 @@ export class DuelMode implements GameMode {
     s.get(S.player).canMove = true;
     s.get(S.hud).setDuel(null);
     s.get(S.hud).matchEnd(null);
+    s.get(S.hud).setRoom(null);
+    s.get(S.hud).setEnemyMarker(null);
+    this.roomCode = '';
+    this.roomUrl = '';
+  }
+
+  /** segno sopra il nemico, o freccia sul bordo che punta verso di lui quando non è inquadrato */
+  private updateEnemyMarker(): void {
+    const hud = this.game.services.get(S.hud);
+    const show = !!this.remote && (this.peerPresent || !!this.link?.isBot) && this.phase !== 'waiting' && this.phase !== 'matchEnd';
+    if (!show) return hud.setEnemyMarker(null);
+    const render = this.game.services.get(S.render);
+    const cam = render.camera;
+    const v = this.remote!.center(this.markerTmp);
+    v.y += 1.25; // sopra il cappello
+    v.applyMatrix4(cam.matrixWorldInverse);
+    const camX = v.x;
+    const camY = v.y;
+    const behind = v.z > 0;
+    v.applyMatrix4(cam.projectionMatrix);
+    const el = render.renderer.domElement;
+    hud.setEnemyMarker(placeMarker(v.x, v.y, camX, camY, behind, el.clientWidth, el.clientHeight, 34, this.marker));
   }
 }
 
