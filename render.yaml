@@ -1,0 +1,16 @@
+# Deploy su Render (https://render.com): un unico servizio Node che serve il gioco compilato (dist/)
+# e fa da relay WebSocket per il duello online su /ws. Si ridistribuisce a ogni push su main.
+services:
+  - type: web
+    name: arcaneclash
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    autoDeploy: true
+    buildCommand: npm ci --include=dev && npm run fetch-model && npm run build
+    startCommand: node server/server.mjs
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
