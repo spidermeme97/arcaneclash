@@ -83,6 +83,20 @@ export const trigger = defineSequence({
   },
 });
 
+/**
+ * Subito dopo un rilascio: per 500 ms la mano che ha appena lanciato non alza lo scudo a palmo.
+ * Chi lancia apre la mano spingendola in avanti (gesto naturale di "tiro"): senza questa pausa ogni lancio
+ * era seguito da uno scudo alzato per secondi. Deve stare dopo `trigger` (vede lo stato "released").
+ */
+export const castRecovery = defineSequence({
+  id: 'cast-recovery',
+  initial: 'idle',
+  states: {
+    idle: { on: [{ to: 'recovering', when: (c) => c.stateOf('trigger') === 'released' }] },
+    recovering: { on: [{ to: 'idle', when: (c) => c.inStateMs > 500 }] },
+  },
+});
+
 /** Scudo della mano libera: pugno chiuso = scudo alzato, riapri la mano = abbassato. */
 export const shield = defineSequence({
   id: 'shield',
@@ -119,6 +133,8 @@ export const guard = defineSequence({
           when: (c) =>
             c.stateOf('engage') === 'engaged' &&
             c.stateOf('radial') === 'idle' &&
+            // appena lanciato: la mano che si apre in avanti non è una parata
+            c.stateOf('cast-recovery') === 'idle' &&
             // la Spinta apre la mano andando avanti: non è uno scudo
             c.stateOf('thrust') !== 'opening' &&
             c.stateOf('thrust') !== 'fired' &&
@@ -173,4 +189,4 @@ export const radial = defineSequence({
   },
 });
 
-export default [engage, trigger, shield, guard, radial];
+export default [engage, trigger, castRecovery, shield, guard, radial];

@@ -16,21 +16,33 @@ const engaged = (c: SequenceContext) => c.stateOf('engage') === 'engaged';
 const free = (c: SequenceContext) => c.stateOf('guard') !== 'up' && c.stateOf('radial') === 'idle';
 const handOpen = (c: SequenceContext) => !!c.features && c.features.fingersUp >= 3 && !c.pose('fist') && !c.pose('pinch');
 
+/** oltre questo tempo (ms) di pugno chiuso il giocatore sta caricando un lancio: l'apertura è un rilascio */
+const THRUST_MAX_FIST_MS = 700;
+/** il pugno diventa "armato" dopo questo tempo (ms) */
+const THRUST_ARM_MS = 150;
+
 /**
- * Spinta: pugno tenuto, poi la mano si apre di scatto andando verso la camera.
+ * Spinta: pugno chiuso UN ATTIMO (150–700 ms), poi la mano si apre di scatto andando verso la camera.
  * Se all'apertura non c'è lo scatto entro 120 ms, è un normale rilascio del grilletto.
+ *
+ * Un pugno tenuto più a lungo è una carica: la sua apertura è SEMPRE un rilascio. Registrazioni reali
+ * mostrano che chi rilascia una carica spinge istintivamente la mano in avanti (e aprendo il palmo la
+ * mano sembra più grande): senza questo limite la Spinta "rubava" il rilascio e la magia non partiva.
  */
 export const thrust = defineSequence({
   id: 'thrust',
   initial: 'idle',
   states: {
-    idle: { on: [{ to: 'armed', when: (c) => engaged(c) && free(c) && c.heldMs('fist') >= 150 }] },
+    idle: { on: [{ to: 'armed', when: (c) => engaged(c) && free(c) && c.heldMs('fist') >= THRUST_ARM_MS }] },
     armed: {
       on: [
         { to: 'idle', when: (c) => c.lostMs > 300 || !free(c) },
         { to: 'opening', when: (c) => c.present && !c.pose('fist') },
+        { to: 'charging', when: (c) => c.inStateMs > THRUST_MAX_FIST_MS - THRUST_ARM_MS },
       ],
     },
+    // carica lunga: niente Spinta finché il pugno non si riapre (o la mano non sparisce)
+    charging: { on: [{ to: 'idle', when: (c) => (c.present && !c.pose('fist')) || c.lostMs > 300 }] },
     opening: {
       on: [
         { to: 'fired', when: (c) => handOpen(c) && !!c.features && c.features.depthRate > c.params.thrustRate },
