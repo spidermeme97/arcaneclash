@@ -320,7 +320,22 @@ export class App implements UiActions {
           if (s.calibration) hands.calibration = { ...s.calibration };
           ctx.services.get(S.input).addDevice(hands);
           // testa e braccia (prova): dispositivo a parte, dopo le mani (può togliere i gesti delle mani mentre si corre)
-          ctx.services.get(S.input).addDevice(ctx.services.register(S.body, new BodyInput()));
+          const body = ctx.services.register(S.body, new BodyInput());
+          ctx.services.get(S.input).addDevice(body);
+          // corsa anche dai polsi visti dalle mani (quando il corpo non entra nell'inquadratura)
+          body.handWrists = (l, r) => {
+            const put = (side: 'Right' | 'Left', o: { x: number; y: number; ok: boolean }) => {
+              const v = hands.view(hands.dominant === side ? 'main' : 'off');
+              const img = v.obs?.image;
+              o.ok = !!img;
+              if (img) {
+                o.x = img[0]!;
+                o.y = img[1]!;
+              }
+            };
+            put('Left', l);
+            put('Right', r);
+          };
           ctx.events.on('hand.engaged', () => {
             app.engagedAt = performance.now();
             ctx.services.get(S.audio).play('engage');
@@ -712,6 +727,9 @@ export class App implements UiActions {
 
     if (hands?.source) {
       hud.drawHand(hands);
+      const body = s.tryGet(S.body);
+      if (body && (settings.headLook || settings.armRun)) hud.drawBody(body, settings.headLook, settings.armRun);
+      else hud.camDebug(false);
       const st = hands.status;
       let hint: I18nKey | null = null;
       if (inGame) {
@@ -981,6 +999,7 @@ export class App implements UiActions {
       body.headLook = s.headLook;
       body.armRun = s.armRun;
       body.head.speed = s.headLookSpeed;
+      body.head.eyes = s.eyeLook ? 1 : 0;
       body.head.params.deadZoneDeg = s.headDeadZone;
       const turnedOn = !!prev && ((s.headLook && !prev.headLook) || (s.armRun && !prev.armRun));
       if (turnedOn && s.inputMode !== 'hands') this.game.events.emit('toast', { text: t('toast.bodyNeedsHands'), kind: 'warn' });
@@ -1006,6 +1025,7 @@ export class App implements UiActions {
     // stessa scelta sulla stessa webcam: niente da fare (anche se l'avvio era fallito, non si riprova a vuoto)
     if (want === this.bodyModels && video === this.bodyVideo) return;
     body.stop();
+    body.status = want ? 'loading' : 'off';
     this.bodyModels = want;
     this.bodyVideo = video;
     if (!want || !video) return;
@@ -1018,9 +1038,11 @@ export class App implements UiActions {
           busy: () => (hands?.source?.stats.inferenceMs ?? 0) > 22,
         });
         await body.start(src);
+        body.status = 'ready';
         this.game.events.emit('toast', { text: t('toast.bodyReady') });
       } catch (err) {
         log.warn('body', 'avvio fallito', err);
+        body.status = `errore: ${String(err).slice(0, 80)}`;
         this.game.events.emit('toast', { text: t('toast.bodyFailed'), kind: 'warn' });
       }
     })();

@@ -23,7 +23,7 @@ export interface ArmSwingParams {
 }
 
 export const DEFAULT_ARM_SWING: ArmSwingParams = {
-  minVisibility: 0.5,
+  minVisibility: 0.3,
   minAmplitude: 0.22,
   windowMs: 1000,
   strokesPerArm: 2,

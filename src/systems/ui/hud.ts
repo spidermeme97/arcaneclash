@@ -13,6 +13,8 @@ interface ToastItem { el: HTMLDivElement; textEl: HTMLDivElement; count: HTMLSpa
 import { HAND_BONES } from '../gestures/landmarks';
 import type { HandInput } from '../gestures/handInput';
 import type { HandObservation } from '../../adapters/handtracking/source';
+import type { BodyInput } from '../body/bodyInput';
+import { ARM } from '../../adapters/bodytracking/source';
 import type { DeniedReason } from '../../combat/types';
 import { AURA_ICON, auraTone, isLowMana, lowHealthVignette } from './vitals';
 
@@ -428,6 +430,99 @@ export class Hud {
     this.camStatus.textContent = parts.length ? parts.join('  |  ') : t('hand.lost');
     this.drawSkeleton(ctx, hands.view('main').obs, st.main.engaged, '#ffd36b', st.main.side === 'Right' ? 'D' : 'S', w, hgt);
     this.drawSkeleton(ctx, hands.view('off').obs, st.off.engaged, st.offMode === 'shield' ? '#8fd3ff' : '#c9a8ff', st.off.side === 'Right' ? 'D' : 'S', w, hgt);
+  }
+
+  /**
+   * Debug di testa e braccia sopra l'anteprima (specchiato come la webcam): punti del viso e iridi,
+   * freccia della direzione con il cerchio della zona ferma, braccia, e righe di stato. Va chiamato dopo drawHand.
+   */
+  /** anteprima grande per il debug di testa e braccia */
+  camDebug(on: boolean): void {
+    if (this.cam.classList.contains('debug') !== on) this.cam.classList.toggle('debug', on);
+  }
+
+  drawBody(body: BodyInput, headOn: boolean, armsOn: boolean): void {
+    this.camDebug(true);
+    if (this.cam.classList.contains('hidden')) return;
+    const ctx = this.camCanvas.getContext('2d');
+    if (!ctx) return;
+    const { width: w, height: hgt } = this.camCanvas;
+    const dbg = body.source?.debug;
+    const X = (x: number) => (1 - x) * w;
+    const Y = (y: number) => y * hgt;
+    const look = body.head;
+    const deg = 180 / Math.PI;
+    if (dbg?.faceOk && headOn) {
+      const f = dbg.face;
+      ctx.fillStyle = 'rgba(120, 230, 255, 0.55)';
+      for (let i = 0; i < 468; i += 2) ctx.fillRect(X(f[i * 3]!) - 0.75, Y(f[i * 3 + 1]!) - 0.75, 1.5, 1.5);
+      ctx.fillStyle = '#ff5ad1';
+      for (const i of [468, 473]) {
+        ctx.beginPath();
+        ctx.arc(X(f[i * 3]!), Y(f[i * 3 + 1]!), 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // freccia: dove punta (testa + occhi) rispetto al dritto; cerchio = zona ferma
+      const nx = X(f[3]!);
+      const ny = Y(f[4]!);
+      const k = 2.2; // pixel per grado
+      const dz = look.params.deadZoneDeg * k;
+      ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(nx, ny, dz, dz * look.params.pitchDeadScale, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      const dyaw = (look.head.yaw - look.neutral.yaw) * deg;
+      const dpitch = (look.head.pitch - look.neutral.pitch) * deg;
+      const moving = look.rate.yaw !== 0 || look.rate.pitch !== 0;
+      ctx.strokeStyle = moving ? '#7dff8a' : '#ffd36b';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      // yaw positivo = sinistra del giocatore = sinistra nello specchio
+      ctx.moveTo(nx, ny);
+      ctx.lineTo(nx - dyaw * k, ny - dpitch * k);
+      ctx.stroke();
+    }
+    if (dbg?.armsOk && armsOn) {
+      const a = dbg.arms;
+      const P = (i: number) => [X(a[i * 3]!), Y(a[i * 3 + 1]!), a[i * 3 + 2]!] as const;
+      ctx.lineWidth = 3;
+      for (const [p, q] of [[ARM.lShoulder, ARM.rShoulder], [ARM.lShoulder, ARM.lElbow], [ARM.lElbow, ARM.lWrist], [ARM.rShoulder, ARM.rElbow], [ARM.rElbow, ARM.rWrist]] as const) {
+        const A = P(p);
+        const B = P(q);
+        ctx.strokeStyle = Math.min(A[2], B[2]) >= body.arms.params.minVisibility ? (body.running ? '#7dff8a' : '#9be7ff') : 'rgba(255,255,255,0.25)';
+        ctx.beginPath();
+        ctx.moveTo(A[0], A[1]);
+        ctx.lineTo(B[0], B[1]);
+        ctx.stroke();
+      }
+    }
+    // righe di stato in alto
+    const lines: string[] = [];
+    const sign = (v: number) => (v >= 0 ? '+' : '') + v.toFixed(0);
+    if (body.status !== 'ready') lines.push(`modelli: ${body.status === 'loading' ? 'caricamento…' : body.status}`);
+    if (headOn && body.status === 'ready') {
+      if (!dbg?.faceOk) lines.push('TESTA: viso non visto');
+      else if (!look.ready) lines.push('TESTA: guarda dritto… (centro)');
+      else {
+        const r = look.rate;
+        const dir = `${r.yaw > 0 ? '◀' : r.yaw < 0 ? '▶' : ''}${r.pitch > 0 ? '▲' : r.pitch < 0 ? '▼' : ''}` || 'fermo';
+        lines.push(`TESTA ${sign((look.head.yaw - look.neutral.yaw) * deg)}° ${sign((look.head.pitch - look.neutral.pitch) * deg)}° incl ${sign(look.head.roll * deg)}°  occhi ${sign(look.gaze.yaw * deg)}°/${sign(look.gaze.pitch * deg)}°  ${dir}`);
+      }
+    }
+    if (armsOn && body.status === 'ready') {
+      const b = body.arms;
+      const hnd = body.handArms;
+      lines.push(`CORSA ${body.running ? 'SÌ' : 'no'}  corpo ${dbg?.armsOk ? `${b.cadence.toFixed(1)}/s c${b.correlation.toFixed(1)}` : 'non visto'}  mani ${hnd.cadence.toFixed(1)}/s c${hnd.correlation.toFixed(1)}`);
+    }
+    ctx.font = '11px system-ui, sans-serif';
+    for (let i = 0; i < lines.length; i++) {
+      const y = 4 + i * 15;
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.fillRect(0, y, w, 14);
+      ctx.fillStyle = '#fff';
+      ctx.fillText(lines[i]!, 4, y + 11);
+    }
   }
 
   private drawSkeleton(ctx: CanvasRenderingContext2D, obs: HandObservation | null, engaged: boolean, color: string, tag: string, w: number, hgt: number): void {

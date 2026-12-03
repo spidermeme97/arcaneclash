@@ -47,9 +47,15 @@ export class HeadLook {
   readonly params: HeadLookParams;
   /** moltiplicatore della velocità scelto dal giocatore */
   speed = 1;
+  /** quanto contano gli occhi (0 = solo la testa, 1 = testa + sguardo) */
+  eyes = 1;
+  /** gli occhi in su/giù sono meno affidabili (palpebre): contano meno */
+  eyesPitch = 0.5;
+  /** ultimo sguardo degli occhi (per l'HUD) */
+  readonly gaze = { yaw: 0, pitch: 0 };
   /** neutro: angoli della testa "dritta" */
   readonly neutral = { yaw: 0, pitch: 0 };
-  /** ultima testa vista (smussata), per l'HUD e i test */
+  /** ultima direzione vista (testa + occhi, smussata), per l'HUD e i test */
   readonly head = { yaw: 0, pitch: 0, roll: 0 };
   /** velocità di rotazione in uscita (rad/s): yaw > 0 = gira a sinistra, pitch > 0 = guarda in su */
   readonly rate = { yaw: 0, pitch: 0 };
@@ -60,6 +66,7 @@ export class HeadLook {
   private sumN = 0;
   private lastSeen = -Infinity;
   private lastT = -1;
+  private readonly mixed = { yaw: 0, pitch: 0, roll: 0 };
 
   constructor(params: Partial<HeadLookParams> = {}) {
     this.params = { ...DEFAULT_HEAD_LOOK, ...params };
@@ -88,11 +95,17 @@ export class HeadLook {
   }
 
   /** Nuova misura della testa (t in ms), o null se il viso non c'è. */
-  ingest(pose: HeadPose | null, t: number): void {
-    if (!pose) {
+  ingest(head: HeadPose | null, t: number): void {
+    if (!head) {
       if (!this.centered) this.recenter();
       return;
     }
+    this.gaze.yaw = head.gazeYaw ?? 0;
+    this.gaze.pitch = head.gazePitch ?? 0;
+    const pose = this.mixed;
+    pose.yaw = head.yaw + this.eyes * this.gaze.yaw;
+    pose.pitch = head.pitch + this.eyes * this.eyesPitch * this.gaze.pitch;
+    pose.roll = head.roll;
     const dt = this.lastT < 0 || t - this.lastSeen > LOST_MS ? 0 : Math.min(0.2, (t - this.lastT) / 1000);
     this.lastT = t;
     const h = this.head;

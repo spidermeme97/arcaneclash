@@ -5,7 +5,7 @@
 // a turno (testa, braccia, testa…), quindi con entrambi attivi ognuno va a ~15 Hz su una webcam a 30 fps.
 // Se il tracciamento delle mani è già lento (`busy()`), il corpo salta un'immagine su due.
 import { FaceLandmarker, FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision';
-import { ARM_POINTS, type BodyFrame, type BodySource, type BodySourceStats, type HeadPose } from './source';
+import { ARM_POINTS, type BodyDebug, type BodyFrame, type BodySource, type BodySourceStats, type HeadPose } from './source';
 import { headPoseFromFace } from './headPose';
 import { log } from '../../kernel/log';
 
@@ -40,9 +40,10 @@ export class MediaPipeBodySource implements BodySource {
   private freshFace = false;
   private freshPose = false;
   // buffer riusati: il frame consegnato è sempre lo stesso oggetto
-  private readonly headBuf: HeadPose = { yaw: 0, pitch: 0, roll: 0 };
+  private readonly headBuf: HeadPose = { yaw: 0, pitch: 0, roll: 0, gazeYaw: 0, gazePitch: 0 };
   private readonly armsBuf = new Float32Array(ARM_POINTS * 3);
   private readonly facePts = new Float32Array(478 * 3);
+  readonly debug: BodyDebug = { face: this.facePts, faceOk: false, arms: this.armsBuf, armsOk: false };
   private readonly faceFrame: BodyFrame = { t: 0, kind: 'face', head: null, arms: null };
   private readonly poseFrame: BodyFrame = { t: 0, kind: 'pose', head: null, arms: null };
   private readonly onFrame = () => this.process();
@@ -141,15 +142,18 @@ export class MediaPipeBodySource implements BodySource {
     f.t = ts;
     if (lm && lm.length >= 468) {
       const p = this.facePts;
-      for (let i = 0; i < 468; i++) {
+      const n = Math.min(478, lm.length);
+      for (let i = 0; i < n; i++) {
         const q = lm[i]!;
         p[i * 3] = q.x;
         p[i * 3 + 1] = q.y;
         p[i * 3 + 2] = q.z;
       }
-      f.head = headPoseFromFace(p, (v.videoWidth || 640) / (v.videoHeight || 480), this.headBuf);
+      f.head = headPoseFromFace(n >= 478 ? p : p.subarray(0, n * 3), (v.videoWidth || 640) / (v.videoHeight || 480), this.headBuf);
+      this.debug.faceOk = true;
     } else {
       f.head = null;
+      this.debug.faceOk = false;
     }
     this.freshFace = true;
   }
@@ -171,8 +175,10 @@ export class MediaPipeBodySource implements BodySource {
         a[k * 3 + 2] = q?.visibility ?? 0;
       }
       f.arms = a;
+      this.debug.armsOk = true;
     } else {
       f.arms = null;
+      this.debug.armsOk = false;
     }
     this.freshPose = true;
   }

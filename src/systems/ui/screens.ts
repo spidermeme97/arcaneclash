@@ -224,6 +224,7 @@ export class Screens {
         row(t('settings.showWebcam'), check(s.showWebcam, (v) => up({ showWebcam: v }))),
         row(t('settings.exposure'), select(s.webcamExposure, [['fixed', t('settings.exposure.fixed')], ['auto', t('settings.exposure.auto')]], (v) => up({ webcamExposure: v }))),
         row(t('settings.headLook'), check(s.headLook, (v) => up({ headLook: v }))),
+        row(t('settings.eyeLook'), check(s.eyeLook, (v) => up({ eyeLook: v }))),
         row(t('settings.headSpeed'), range(s.headLookSpeed, 0.3, 2.5, 0.1, (v) => up({ headLookSpeed: v }))),
         row(t('settings.headDead'), range(s.headDeadZone, 3, 15, 1, (v) => up({ headDeadZone: v }))),
         row(t('settings.armRun'), check(s.armRun, (v) => up({ armRun: v }))),

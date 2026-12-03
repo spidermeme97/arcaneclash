@@ -49,6 +49,8 @@ export const settingsSchema = z.object({
   armRun: z.boolean().default(false),
   /** velocità della visuale con la testa (moltiplicatore) */
   headLookSpeed: z.number().min(0.2).max(3).default(1),
+  /** (prova) anche gli occhi muovono la visuale, insieme alla testa */
+  eyeLook: z.boolean().default(true),
   /** zona morta della testa in gradi: sotto questo angolo la visuale non si muove */
   headDeadZone: z.number().min(2).max(20).default(7),
   // ── modulo A: nemici (aggiungi qui sotto) ──
@@ -94,6 +96,7 @@ export const defaultSettings: Settings = {
   headLook: false,
   armRun: false,
   headLookSpeed: 1,
+  eyeLook: true,
   headDeadZone: 7,
   // ── modulo A: nemici (aggiungi qui sotto) ──
   sandboxEnemies: 'none',

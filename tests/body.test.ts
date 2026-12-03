@@ -39,7 +39,7 @@ function synthFace(yaw: number, pitch: number, roll: number): Float32Array {
   return p;
 }
 
-const pose = (): HeadPose => ({ yaw: 0, pitch: 0, roll: 0 });
+const pose = (): HeadPose => ({ yaw: 0, pitch: 0, roll: 0, gazeYaw: 0, gazePitch: 0 });
 
 describe('angoli della testa dal viso', () => {
   it('testa dritta = zero', () => {
@@ -67,7 +67,7 @@ describe('angoli della testa dal viso', () => {
 /** Fa scorrere la testa su HeadLook a 30 Hz per `ms`, ritornando l'ultimo tempo. */
 function feed(look: HeadLook, from: number, ms: number, yawDeg: number, pitchDeg = 0): number {
   let t = from;
-  for (; t < from + ms; t += 33) look.ingest({ yaw: yawDeg * DEG, pitch: pitchDeg * DEG, roll: 0 }, t);
+  for (; t < from + ms; t += 33) look.ingest({ yaw: yawDeg * DEG, pitch: pitchDeg * DEG, roll: 0, gazeYaw: 0, gazePitch: 0 }, t);
   return t;
 }
 
@@ -224,8 +224,8 @@ describe('dispositivo testa e braccia', () => {
     await dev.start(src);
     const frame = emptyFrame();
     let t = 0;
-    for (; t < 700; t += 33) src.queue.push({ t, kind: 'face', head: { yaw: 0, pitch: 0, roll: 0 }, arms: null });
-    for (let k = 0; k < 10; k++, t += 33) src.queue.push({ t, kind: 'face', head: { yaw: 30 * DEG, pitch: 0, roll: 0 }, arms: null });
+    for (; t < 700; t += 33) src.queue.push({ t, kind: 'face', head: { yaw: 0, pitch: 0, roll: 0, gazeYaw: 0, gazePitch: 0 }, arms: null });
+    for (let k = 0; k < 10; k++, t += 33) src.queue.push({ t, kind: 'face', head: { yaw: 30 * DEG, pitch: 0, roll: 0, gazeYaw: 0, gazePitch: 0 }, arms: null });
     dev.poll(frame, 1 / 60, t);
     expect(frame.look.yaw).toBe(0); // spento
     dev.headLook = true;
