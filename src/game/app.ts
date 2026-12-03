@@ -793,6 +793,7 @@ export class App implements UiActions {
         );
         lines.push(`pose ${st.poses.join(',') || '-'}  ${Object.entries(st.sequences).map(([k, v]) => `${k}:${v}`).join(' ')}`);
         const ls = hands.losses.summary(performance.now());
+        if (ss.rescued !== undefined) lines.push(`mani ritrovate col corpo ${ss.rescued} (${(ss.rescueMs ?? 0).toFixed(1)} ms)`);
         lines.push(
           `mani perse ${ls.losses} (${ls.perMinute.toFixed(1)}/min, brevi ${ls.short}, max ${(ls.longestMs / 1000).toFixed(1)} s)  bordo ${ls.byCause.edge} veloce ${ls.byCause.fast} lontana ${ls.byCause.far} altro ${ls.byCause.other}`,
         );
@@ -1021,7 +1022,11 @@ export class App implements UiActions {
     if (!body) return;
     const st = this.game.settings.get();
     const video = hands?.source?.kind === 'camera' ? hands.source.video : null;
-    const want = video && st.inputMode === 'hands' ? `${st.headLook ? 'face' : ''}${st.armRun ? '+pose' : ''}` : '';
+    const pose = st.armRun || st.handRescue;
+    const want = video && st.inputMode === 'hands' ? `${st.headLook ? 'face' : ''}${pose ? '+pose' : ''}` : '';
+    // le mani perse si cercano attorno ai polsi visti dal corpo
+    const hs = hands?.source as { rescueHint?: unknown } | undefined;
+    if (hs && 'rescueHint' in hs) hs.rescueHint = st.handRescue ? () => body.source?.debug : null;
     // stessa scelta sulla stessa webcam: niente da fare (anche se l'avvio era fallito, non si riprova a vuoto)
     if (want === this.bodyModels && video === this.bodyVideo) return;
     body.stop();
@@ -1034,12 +1039,12 @@ export class App implements UiActions {
         const { MediaPipeBodySource } = await import('../adapters/bodytracking/mediapipe');
         const src = new MediaPipeBodySource(video, {
           face: st.headLook,
-          pose: st.armRun,
+          pose,
           busy: () => (hands?.source?.stats.inferenceMs ?? 0) > 22,
         });
         await body.start(src);
         body.status = 'ready';
-        this.game.events.emit('toast', { text: t('toast.bodyReady') });
+        if (st.headLook || st.armRun) this.game.events.emit('toast', { text: t('toast.bodyReady') });
       } catch (err) {
         log.warn('body', 'avvio fallito', err);
         body.status = `errore: ${String(err).slice(0, 80)}`;

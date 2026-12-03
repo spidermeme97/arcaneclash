@@ -254,3 +254,25 @@ describe('dispositivo testa e braccia', () => {
     expect(frame.events.filter((e) => e.type === 'cast' && e.phase === 'cancel')).toHaveLength(2);
   });
 });
+
+import { rescueCrop, wristsToRescue } from '../src/adapters/handtracking/rescue';
+
+describe('recupero delle mani dal corpo', () => {
+  const a = arms(0, { amp: 0 }).arms!;
+  it('cerca solo i polsi visibili senza una mano riconosciuta vicina', () => {
+    const out: number[] = [];
+    expect(wristsToRescue(a, new Float32Array(0), 0, ASPECT, out)).toEqual([ARM.lWrist, ARM.rWrist]);
+    // una mano riconosciuta sul polso destro
+    const hw = Float32Array.from([a[ARM.rWrist * 3]! + 0.01, a[ARM.rWrist * 3 + 1]!]);
+    expect(wristsToRescue(a, hw, 1, ASPECT, out)).toEqual([ARM.lWrist]);
+  });
+
+  it('il ritaglio sta oltre il polso, dentro l’immagine', () => {
+    const c = rescueCrop(a, ARM.lWrist, 640, 480, { x: 0, y: 0, side: 0 });
+    expect(c.x).toBeGreaterThanOrEqual(0);
+    expect(c.y + c.side).toBeLessThanOrEqual(480);
+    expect(c.side).toBeGreaterThanOrEqual(0.2 * 480);
+    // il centro è più in basso del polso (l'avambraccio scende verso la mano)
+    expect(c.y + c.side / 2).toBeGreaterThan(a[ARM.lWrist * 3 + 1]! * 480 - 1);
+  });
+});

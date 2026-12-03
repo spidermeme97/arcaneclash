@@ -43,7 +43,7 @@ export class MediaPipeBodySource implements BodySource {
   private readonly headBuf: HeadPose = { yaw: 0, pitch: 0, roll: 0, gazeYaw: 0, gazePitch: 0 };
   private readonly armsBuf = new Float32Array(ARM_POINTS * 3);
   private readonly facePts = new Float32Array(478 * 3);
-  readonly debug: BodyDebug = { face: this.facePts, faceOk: false, arms: this.armsBuf, armsOk: false };
+  readonly debug: BodyDebug = { face: this.facePts, faceOk: false, arms: this.armsBuf, armsOk: false, armsT: 0 };
   private readonly faceFrame: BodyFrame = { t: 0, kind: 'face', head: null, arms: null };
   private readonly poseFrame: BodyFrame = { t: 0, kind: 'pose', head: null, arms: null };
   private readonly onFrame = () => this.process();
@@ -176,6 +176,7 @@ export class MediaPipeBodySource implements BodySource {
       }
       f.arms = a;
       this.debug.armsOk = true;
+      this.debug.armsT = ts;
     } else {
       f.arms = null;
       this.debug.armsOk = false;

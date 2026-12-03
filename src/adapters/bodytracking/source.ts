@@ -42,6 +42,8 @@ export interface BodyDebug {
   /** braccia come in BodyFrame.arms; valido se armsOk */
   arms: Float32Array;
   armsOk: boolean;
+  /** quando (ms, performance.now) sono state viste le braccia */
+  armsT: number;
 }
 
 export interface BodySource {

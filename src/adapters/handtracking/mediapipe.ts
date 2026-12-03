@@ -14,6 +14,13 @@ import { FilesetResolver, HandLandmarker, type HandLandmarkerResult } from '@med
 import { HandSourceFailure, type HandFrame, type HandSource, type HandSourceStats, type Handedness, type WebcamExposure } from './source';
 import { HAND_TARGET, MIN_HAND_GAIN, autoGain, handRoi, type Roi } from './lowLight';
 import { log } from '../../kernel/log';
+import type { BodyDebug } from '../bodytracking/source';
+import { rescueCrop, wristsToRescue, type RescueCrop } from './rescue';
+
+/** lato del ritaglio passato al recupero (pixel) */
+const RESCUE_SIZE = 256;
+/** braccia più vecchie di così (ms) non si usano per il recupero */
+const RESCUE_MAX_AGE = 250;
 
 const REMOTE_MODEL =
   'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
@@ -76,6 +83,18 @@ export class MediaPipeHandSource implements HandSource {
   private readonly roi: Roi = { x0: 0, y0: 0, x1: 1, y1: 1 };
   private roiAt = -Infinity;
   private readonly roiImages: Float32Array[] = [];
+  /** braccia viste dal corpo (se attivo): servono a ritrovare le mani perse */
+  rescueHint: (() => BodyDebug | null | undefined) | null = null;
+  private rescuer: HandLandmarker | null = null;
+  private rescuerState: 'none' | 'loading' | 'ready' | 'failed' = 'none';
+  private fileset: Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>> | null = null;
+  private modelPath = '';
+  private rescueCanvas: HTMLCanvasElement | null = null;
+  private rescueCtx: CanvasRenderingContext2D | null = null;
+  private readonly rescueWrists: number[] = [];
+  private readonly rescueHands = new Float32Array(8);
+  private readonly crop: RescueCrop = { x: 0, y: 0, side: 0 };
+  private rescueTurn = 0;
   private readonly onFrame = (_now: number, meta: VideoFrameMeta) => this.process(meta.presentedFrames);
   private readonly onRaf = () => this.process(-1);
 
@@ -126,6 +145,8 @@ export class MediaPipeHandSource implements HandSource {
       const modelPath = (await this.localModelExists(`${base}models/hand_landmarker.task`))
         ? `${base}models/hand_landmarker.task`
         : REMOTE_MODEL;
+      this.fileset = fileset;
+      this.modelPath = modelPath;
       this.landmarker = await this.create(fileset, modelPath, 'GPU').catch(async (err) => {
         log.warn('hands', 'delegate GPU non disponibile, uso CPU', err);
         this.stats.delegate = 'CPU';
@@ -298,6 +319,7 @@ export class MediaPipeHandSource implements HandSource {
       this.stats.inferenceMs = this.stats.inferenceMs * 0.9 + ms * 0.1;
       if (res) {
         this.latest = this.convert(res, ts);
+        this.rescue(this.appliedGain !== 1 && this.canvas ? this.canvas : v, this.latest, ts);
         this.fresh = true;
         this.trackRoi(this.latest, ts);
       }
@@ -330,6 +352,78 @@ export class MediaPipeHandSource implements HandSource {
       }
     } else {
       this.slowSince = 0;
+    }
+  }
+
+  /**
+   * Mano persa ma polso visto dal corpo: si cerca la mano in un ritaglio ingrandito attorno al polso
+   * (vedi rescue.ts). Al più un tentativo per immagine, a turno tra i due polsi.
+   */
+  private rescue(img: HTMLVideoElement | HTMLCanvasElement, frame: HandFrame, ts: number): void {
+    const dbg = this.rescueHint?.();
+    if (!dbg?.armsOk || ts - dbg.armsT > RESCUE_MAX_AGE || frame.hands.length >= this.numHands) return;
+    const vw = (img as HTMLVideoElement).videoWidth || img.width;
+    const vh = (img as HTMLVideoElement).videoHeight || img.height;
+    if (!vw || !vh) return;
+    const hw = this.rescueHands;
+    const n = Math.min(4, frame.hands.length);
+    for (let i = 0; i < n; i++) {
+      hw[i * 2] = frame.hands[i]!.image[0]!;
+      hw[i * 2 + 1] = frame.hands[i]!.image[1]!;
+    }
+    const todo = wristsToRescue(dbg.arms, hw, n, vw / vh, this.rescueWrists);
+    if (!todo.length) return;
+    if (this.rescuerState === 'none') {
+      this.rescuerState = 'loading';
+      void this.createRescuer();
+      return;
+    }
+    if (this.rescuerState !== 'ready' || !this.rescuer || !this.rescueCtx) return;
+    const wr = todo[this.rescueTurn++ % todo.length]!;
+    const c = rescueCrop(dbg.arms, wr, vw, vh, this.crop);
+    const t0 = performance.now();
+    try {
+      this.rescueCtx.drawImage(img, c.x, c.y, c.side, c.side, 0, 0, RESCUE_SIZE, RESCUE_SIZE);
+      const res = this.rescuer.detect(this.rescueCanvas!);
+      const lm = res.landmarks[0];
+      const cat = res.handedness[0]?.[0];
+      if (lm && cat && cat.score >= 0.6) {
+        const one = this.convert(res, ts).hands[0]!;
+        // dal ritaglio all'immagine intera
+        for (let k = 0; k < 21; k++) {
+          one.image[k * 3] = (c.x + one.image[k * 3]! * c.side) / vw;
+          one.image[k * 3 + 1] = (c.y + one.image[k * 3 + 1]! * c.side) / vh;
+          one.image[k * 3 + 2] = (one.image[k * 3 + 2]! * c.side) / vw;
+        }
+        frame.hands.push(one);
+        this.stats.rescued = (this.stats.rescued ?? 0) + 1;
+      }
+    } catch (err) {
+      log.warn('hands', 'recupero fallito su un frame', err);
+    }
+    this.stats.rescueMs = (this.stats.rescueMs ?? 0) * 0.9 + (performance.now() - t0) * 0.1;
+  }
+
+  private async createRescuer(): Promise<void> {
+    if (!this.fileset) return;
+    try {
+      this.rescuer = await HandLandmarker.createFromOptions(this.fileset, {
+        baseOptions: { modelAssetPath: this.modelPath, delegate: this.stats.delegate === 'CPU' ? 'CPU' : 'GPU' },
+        runningMode: 'IMAGE',
+        numHands: 1,
+        minHandDetectionConfidence: 0.5,
+        minHandPresenceConfidence: 0.5,
+      });
+      const c = document.createElement('canvas');
+      c.width = RESCUE_SIZE;
+      c.height = RESCUE_SIZE;
+      this.rescueCanvas = c;
+      this.rescueCtx = c.getContext('2d');
+      this.rescuerState = 'ready';
+      log.info('hands', 'recupero delle mani dal corpo pronto');
+    } catch (err) {
+      this.rescuerState = 'failed';
+      log.warn('hands', 'recupero delle mani non disponibile', err);
     }
   }
 
@@ -379,6 +473,9 @@ export class MediaPipeHandSource implements HandSource {
     this.stream = null;
     this.landmarker?.close();
     this.landmarker = null;
+    this.rescuer?.close();
+    this.rescuer = null;
+    this.rescuerState = 'none';
     this.video = null;
     this.canvas = null;
     this.ctx = null;

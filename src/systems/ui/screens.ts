@@ -227,6 +227,7 @@ export class Screens {
         row(t('settings.eyeLook'), check(s.eyeLook, (v) => up({ eyeLook: v }))),
         row(t('settings.headSpeed'), range(s.headLookSpeed, 0.3, 2.5, 0.1, (v) => up({ headLookSpeed: v }))),
         row(t('settings.headDead'), range(s.headDeadZone, 3, 15, 1, (v) => up({ headDeadZone: v }))),
+        row(t('settings.handRescue'), check(s.handRescue, (v) => up({ handRescue: v }))),
         row(t('settings.armRun'), check(s.armRun, (v) => up({ armRun: v }))),
         row(t('settings.showStats'), check(s.showStats, (v) => up({ showStats: v }))),
       ),

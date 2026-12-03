@@ -25,11 +25,11 @@ export interface ArmSwingParams {
 export const DEFAULT_ARM_SWING: ArmSwingParams = {
   minVisibility: 0.3,
   minAmplitude: 0.22,
-  windowMs: 1000,
+  windowMs: 1300,
   strokesPerArm: 2,
   strokesOneArm: 3,
   maxCorrelation: -0.15,
-  holdMs: 450,
+  holdMs: 700,
 };
 
 const STROKES = 8;
@@ -189,11 +189,9 @@ export class ArmSwing {
     let swinging: boolean;
     if (lOk && rOk) swinging = nl >= p.strokesPerArm && nr >= p.strokesPerArm && this.correlation <= p.maxCorrelation;
     else swinging = nl + nr >= p.strokesOneArm;
-    if (swinging) this.running = true;
-    else if (this.running) {
-      const last = Math.max(this.l.last(), this.r.last());
-      if (t - last > p.holdMs) this.running = false;
-    }
+    const last = Math.max(this.l.last(), this.r.last());
+    if (t - last > p.holdMs) this.running = false;
+    else if (swinging) this.running = true;
   }
 
   /** Ferma la corsa se il corpo non arriva più (now in ms, stesso orologio dei frame). */

@@ -37,6 +37,9 @@ export interface HandSourceStats {
   camera?: string;
   /** esposizione in uso: 'fixed' riuscita, 'auto', o 'unsupported' se la webcam non la permette */
   exposure?: WebcamExposure | 'unsupported';
+  /** mani ritrovate con l'aiuto del corpo (totale) e costo medio di un tentativo (ms) */
+  rescued?: number;
+  rescueMs?: number;
   /** risoluzione reale del video */
   width?: number;
   height?: number;
