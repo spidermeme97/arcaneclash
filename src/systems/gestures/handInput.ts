@@ -16,6 +16,7 @@ import type { InputDevice } from '../input/input';
 import type { HandSlot, InputFrame } from '../input/intents';
 import { DEFAULT_CALIBRATION, safeBox, sanitizeCalibration, type Calibration, type HandFeatures } from './features';
 import { DEFAULT_POSE_PARAMS, type PoseDefinition, type PoseParams, type PoseTracker, type SequenceDefinition } from './recognizers';
+import { LossTracker, type LastSeenHand } from './lossStats';
 import { HandChannel, type ChannelFeatureOptions } from './handChannel';
 import { TwoHandRecognizer, clapStrength } from './twoHands';
 import { buildRuneTemplates, recognizeRune, type RuneTemplate, type Stroke } from './strokes';
@@ -226,6 +227,7 @@ export class HandInput implements InputDevice {
     this.stop();
     await source.start();
     this.source = source;
+    this.losses.reset();
     this.resetState();
   }
 
@@ -374,11 +376,47 @@ export class HandInput implements InputDevice {
     this.optsMain.aspect = aspect;
     this.optsOff.aspect = aspect;
     const mainIsRight = this.dominant === 'Right';
+    this.noteBefore(this.right, 0);
+    this.noteBefore(this.left, 1);
     this.right.ingest(this.assigned[0], frame.t, mainIsRight ? this.optsMain : this.optsOff, this.poseParams.extended);
     this.left.ingest(this.assigned[1], frame.t, mainIsRight ? this.optsOff : this.optsMain, this.poseParams.extended);
+    this.noteAfter(this.right, 0, frame.t);
+    this.noteAfter(this.left, 1, frame.t);
     // gli ascoltatori (calibrazione) seguono la mano principale, o l'altra se è l'unica visibile
     const ch = this.main.present ? this.main : this.off;
     for (const l of this.listeners) l(ch.present ? ch.obs : null, ch.features, ch.present ? ch.filteredWorld : null);
+  }
+
+  // ───────────── diagnosi delle perdite ─────────────
+  /** perdite delle mani agganciate (per le statistiche e le registrazioni) */
+  readonly losses = new LossTracker();
+  private readonly lossWas = [false, false];
+  private readonly lossHand: [LastSeenHand, LastSeenHand] = [
+    { x: 0, y: 0, speed: 0, depth: 1 },
+    { x: 0, y: 0, speed: 0, depth: 1 },
+  ];
+  private readonly lossPending = [false, false];
+
+  private noteBefore(ch: HandChannel, i: 0 | 1): void {
+    this.lossWas[i] = ch.present && ch.engaged;
+    const f = ch.features;
+    if (ch.present && f) {
+      const h = this.lossHand[i];
+      h.x = ch.lastPalm.x;
+      h.y = ch.lastPalm.y;
+      h.speed = Math.hypot(f.vel.x, f.vel.y);
+      h.depth = f.depth;
+    }
+  }
+
+  private noteAfter(ch: HandChannel, i: 0 | 1, t: number): void {
+    if (this.lossWas[i] && !ch.present) {
+      this.losses.lost(this.lossHand[i], t);
+      this.lossPending[i] = true;
+    } else if (this.lossPending[i] && ch.present) {
+      this.losses.found(t);
+      this.lossPending[i] = false;
+    }
   }
 
   // ───────────── frame ─────────────

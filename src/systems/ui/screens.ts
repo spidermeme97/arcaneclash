@@ -34,6 +34,8 @@ export interface UiActions {
   resume(): void;
   quitToMenu(): void;
   recalibrate(): void;
+  /** rimisura la posizione neutra della testa (visuale con la testa) */
+  recenterHead(): void;
   skipCalibration(): void;
   unlockAudio(): void;
 }
@@ -221,9 +223,17 @@ export class Screens {
         row(t('settings.cameraShake'), check(s.cameraShake, (v) => up({ cameraShake: v }))),
         row(t('settings.showWebcam'), check(s.showWebcam, (v) => up({ showWebcam: v }))),
         row(t('settings.exposure'), select(s.webcamExposure, [['fixed', t('settings.exposure.fixed')], ['auto', t('settings.exposure.auto')]], (v) => up({ webcamExposure: v }))),
+        row(t('settings.headLook'), check(s.headLook, (v) => up({ headLook: v }))),
+        row(t('settings.headSpeed'), range(s.headLookSpeed, 0.3, 2.5, 0.1, (v) => up({ headLookSpeed: v }))),
+        row(t('settings.headDead'), range(s.headDeadZone, 3, 15, 1, (v) => up({ headDeadZone: v }))),
+        row(t('settings.armRun'), check(s.armRun, (v) => up({ armRun: v }))),
         row(t('settings.showStats'), check(s.showStats, (v) => up({ showStats: v }))),
       ),
-      h('div', { class: 'row' }, this.btn(t('settings.recalibrate'), () => this.actions.recalibrate(), 'ghost'), this.btn(t('menu.back'), back)),
+      h('div', { class: 'row' },
+        this.btn(t('settings.recalibrate'), () => this.actions.recalibrate(), 'ghost'),
+        ...(s.headLook ? [this.btn(t('settings.recenterHead'), () => this.actions.recenterHead(), 'ghost')] : []),
+        this.btn(t('menu.back'), back),
+      ),
     );
   }
 
@@ -254,6 +264,7 @@ export class Screens {
         ...(this.actions.inSandbox() ? [this.btn(t('pause.place'), () => this.sandboxMenu(() => this.pause()))] : []),
         // modulo A: maghi nemici, cambiabili a partita in corso
         ...(this.actions.inSandbox() ? [enemyChoice(this.settings().sandboxEnemies, (v) => this.actions.updateSettings({ sandboxEnemies: v }))] : []),
+        ...(this.settings().headLook ? [this.btn(t('settings.recenterHead'), () => this.actions.recenterHead())] : []),
         this.btn(t('menu.settings'), () => this.settingsScreen(() => this.pause())),
         this.btn(t('menu.help'), () => this.help(() => this.pause())),
         this.btn(t('pause.menu'), () => this.actions.quitToMenu(), 'ghost'),

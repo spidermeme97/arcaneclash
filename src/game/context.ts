@@ -96,6 +96,7 @@ export const S = {
   audio: serviceKey<AudioEngine>('audio'),
   input: serviceKey<InputSystem>('input'),
   hands: serviceKey<HandInput>('hands'),
+  body: serviceKey<import('../systems/body/bodyInput').BodyInput>('body'),
   pieces: serviceKey<PieceManager>('pieces'),
   vfx: serviceKey<VfxSystem>('vfx'),
   world: serviceKey<WorldService>('world'),

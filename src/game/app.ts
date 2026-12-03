@@ -37,6 +37,7 @@ import { InputSystem } from '../systems/input/input';
 import { TouchDevice } from '../systems/input/touch';
 import { avatars } from '../gameplay/modes/duel/gltfAvatar';
 import { HandInput } from '../systems/gestures/handInput';
+import { BodyInput } from '../systems/body/bodyInput';
 import { runCalibration } from '../systems/gestures/calibration';
 import { DEFAULT_CALIBRATION, type Calibration } from '../systems/gestures/features';
 import { HandRecorder } from '../systems/gestures/recorder';
@@ -318,6 +319,8 @@ export class App implements UiActions {
           hands.offHandMode = s.offHandMode;
           if (s.calibration) hands.calibration = { ...s.calibration };
           ctx.services.get(S.input).addDevice(hands);
+          // testa e braccia (prova): dispositivo a parte, dopo le mani (può togliere i gesti delle mani mentre si corre)
+          ctx.services.get(S.input).addDevice(ctx.services.register(S.body, new BodyInput()));
           ctx.events.on('hand.engaged', () => {
             app.engagedAt = performance.now();
             ctx.services.get(S.audio).play('engage');
@@ -771,6 +774,20 @@ export class App implements UiActions {
           `mani ${st.hz.toFixed(0)} Hz  inf ${st.inferenceMs.toFixed(1)} ms (${st.delegate})  webcam ${(ss.cameraHz ?? 0).toFixed(0)} fps  luce ${((ss.light ?? 0) * 100).toFixed(0)}%  guadagno ×${(ss.gain ?? 1).toFixed(2)}  esposizione ${ss.exposure ?? '-'}`,
         );
         lines.push(`pose ${st.poses.join(',') || '-'}  ${Object.entries(st.sequences).map(([k, v]) => `${k}:${v}`).join(' ')}`);
+        const ls = hands.losses.summary(performance.now());
+        lines.push(
+          `mani perse ${ls.losses} (${ls.perMinute.toFixed(1)}/min, brevi ${ls.short}, max ${(ls.longestMs / 1000).toFixed(1)} s)  bordo ${ls.byCause.edge} veloce ${ls.byCause.fast} lontana ${ls.byCause.far} altro ${ls.byCause.other}`,
+        );
+      }
+      const body = s.tryGet(S.body);
+      if (body?.source) {
+        const bs = body.source.stats;
+        const hd = body.head.head;
+        const deg = 180 / Math.PI;
+        lines.push(
+          `testa ${bs.faceHz.toFixed(0)} Hz ${bs.faceMs.toFixed(1)} ms  yaw ${((hd.yaw - body.head.neutral.yaw) * deg).toFixed(0)}° pitch ${((hd.pitch - body.head.neutral.pitch) * deg).toFixed(0)}° roll ${(hd.roll * deg).toFixed(0)}°${body.head.ready ? '' : ' (centro…)'}` +
+            `  braccia ${bs.poseHz.toFixed(0)} Hz ${bs.poseMs.toFixed(1)} ms  ritmo ${body.arms.cadence.toFixed(1)}/s corr ${body.arms.correlation.toFixed(2)}${body.arms.running ? ' CORSA' : ''}`,
+        );
       }
       hud.setStats(lines.join('\n'));
     } else if (!settings.showStats) {
@@ -869,6 +886,8 @@ export class App implements UiActions {
     }
     const hands = s.tryGet(S.hands);
     s.get(S.hud).setWebcam(hands?.source?.video ?? null, this.game.settings.get().showWebcam);
+    // si riparte guardando lo schermo: è il momento giusto per prendere il neutro della testa
+    s.tryGet(S.body)?.recenter();
   }
 
   setInputMode(mode: 'kbm' | 'hands'): void {
@@ -957,6 +976,63 @@ export class App implements UiActions {
       }
       sv.get(S.hud).setWebcam(hands.source?.video ?? null, s.showWebcam);
     }
+    const body = sv.tryGet(S.body);
+    if (body) {
+      body.headLook = s.headLook;
+      body.armRun = s.armRun;
+      body.head.speed = s.headLookSpeed;
+      body.head.params.deadZoneDeg = s.headDeadZone;
+      const turnedOn = !!prev && ((s.headLook && !prev.headLook) || (s.armRun && !prev.armRun));
+      if (turnedOn && s.inputMode !== 'hands') this.game.events.emit('toast', { text: t('toast.bodyNeedsHands'), kind: 'warn' });
+      void this.syncBody();
+    }
+  }
+
+  // ───────────────────────── testa e braccia (prova) ─────────────────────────
+  private bodyStarting: Promise<void> | null = null;
+  private bodyModels = '';
+  private bodyVideo: HTMLVideoElement | null = null;
+
+  /** Accende o spegne i modelli di testa e braccia secondo le impostazioni (solo con la webcam delle mani attiva). */
+  private async syncBody(): Promise<void> {
+    if (this.bodyStarting) await this.bodyStarting;
+    const sv = this.game.services;
+    const body = sv.tryGet(S.body);
+    const hands = sv.tryGet(S.hands);
+    if (!body) return;
+    const st = this.game.settings.get();
+    const video = hands?.source?.kind === 'camera' ? hands.source.video : null;
+    const want = video && st.inputMode === 'hands' ? `${st.headLook ? 'face' : ''}${st.armRun ? '+pose' : ''}` : '';
+    // stessa scelta sulla stessa webcam: niente da fare (anche se l'avvio era fallito, non si riprova a vuoto)
+    if (want === this.bodyModels && video === this.bodyVideo) return;
+    body.stop();
+    this.bodyModels = want;
+    this.bodyVideo = video;
+    if (!want || !video) return;
+    this.bodyStarting = (async () => {
+      try {
+        const { MediaPipeBodySource } = await import('../adapters/bodytracking/mediapipe');
+        const src = new MediaPipeBodySource(video, {
+          face: st.headLook,
+          pose: st.armRun,
+          busy: () => (hands?.source?.stats.inferenceMs ?? 0) > 22,
+        });
+        await body.start(src);
+        this.game.events.emit('toast', { text: t('toast.bodyReady') });
+      } catch (err) {
+        log.warn('body', 'avvio fallito', err);
+        this.game.events.emit('toast', { text: t('toast.bodyFailed'), kind: 'warn' });
+      }
+    })();
+    await this.bodyStarting;
+    this.bodyStarting = null;
+  }
+
+  recenterHead(): void {
+    const body = this.game.services.tryGet(S.body);
+    if (!body) return;
+    body.recenter();
+    this.game.events.emit('toast', { text: t('toast.headCenter') });
   }
 
   /** Il mouse si blocca solo giocando con tastiera e mouse, non col touch. */
@@ -1012,6 +1088,7 @@ export class App implements UiActions {
     } else {
       await this.calibrate();
     }
+    void this.syncBody();
     return true;
   }
 
@@ -1086,11 +1163,12 @@ export class App implements UiActions {
           dominant: hands.dominant,
           labelsFlipped: hands.labelsFlipped,
           calibration: hands.calibration,
+          losses: hands.losses.summary(performance.now()),
         };
       }
       if (session) HandRecorder.download(session);
     } else {
-      this.recorder.start(hands);
+      this.recorder.start(hands, this.game.services.tryGet(S.body));
       hud.setRecording(true);
     }
   }

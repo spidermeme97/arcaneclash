@@ -43,6 +43,14 @@ export const settingsSchema = z.object({
   showWebcam: z.boolean(),
   /** esposizione della webcam: fissa (tempo di posa corto, niente rallentamenti al buio) o automatica */
   webcamExposure: z.enum(['auto', 'fixed']),
+  /** (prova) la testa muove la visuale: girala oltre la zona morta e la visuale ruota da quella parte */
+  headLook: z.boolean().default(false),
+  /** (prova) muovere le braccia come quando si corre fa correre in avanti */
+  armRun: z.boolean().default(false),
+  /** velocità della visuale con la testa (moltiplicatore) */
+  headLookSpeed: z.number().min(0.2).max(3).default(1),
+  /** zona morta della testa in gradi: sotto questo angolo la visuale non si muove */
+  headDeadZone: z.number().min(2).max(20).default(7),
   // ── modulo A: nemici (aggiungi qui sotto) ──
   /** maghi nemici nella sandbox: 'none' oppure l'id di un profilo (content/enemies: easy, medium, hard) */
   sandboxEnemies: z.string(),
@@ -83,6 +91,10 @@ export const defaultSettings: Settings = {
   cameraShake: true,
   showWebcam: true,
   webcamExposure: 'fixed',
+  headLook: false,
+  armRun: false,
+  headLookSpeed: 1,
+  headDeadZone: 7,
   // ── modulo A: nemici (aggiungi qui sotto) ──
   sandboxEnemies: 'none',
 

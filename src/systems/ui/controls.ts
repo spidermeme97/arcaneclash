@@ -182,6 +182,6 @@ export function controlsBody(tab: ControlsTab): HTMLElement {
   for (const g of CONTROLS[tab]) {
     body.append(h('div', { class: 'section-title' }, t(g.title)), h('div', { class: 'ctl-grid' }, ...g.rows.map(row)));
   }
-  if (tab === 'hands') body.append(h('p', { class: 'ctl-note' }, t('ctl.hands.note')));
+  if (tab === 'hands') body.append(h('p', { class: 'ctl-note' }, t('ctl.hands.note')), h('p', { class: 'ctl-note' }, t('ctl.hands.body')));
   return body;
 }

@@ -22,7 +22,14 @@ export interface RecordedSession {
     dominant: Handedness;
     labelsFlipped: boolean;
     calibration: { handSize: number; boxMin: [number, number]; boxMax: [number, number]; pinchClose: number };
+    /** perdite delle mani durante la registrazione (vedi systems/gestures/lossStats) */
+    losses?: { losses: number; short: number; longestMs: number; byCause: Record<string, number>; perMinute: number };
   };
+  /**
+   * Testa e braccia, se erano attive (prova): h = [yaw, pitch, roll] in radianti,
+   * a = braccia (spalle, gomiti, polsi: x, y, visibilità; vedi adapters/bodytracking/source)
+   */
+  body?: Array<{ t: number; h?: [number, number, number] | null; a?: number[] | null }>;
 }
 
 export function sessionToFrames(s: RecordedSession): HandFrame[] {
